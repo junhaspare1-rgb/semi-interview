@@ -155,6 +155,7 @@ const state = {
     existingSelectedKeys: [],
     setDrawerOpen: false,
     markFilter: "all",
+    mockFilter: "all",
     markMenuKey: "",
     expandedAnswerKey: "",
     titleEditing: false,
@@ -662,6 +663,8 @@ const isLegacyMyQuestionsRoute = () => ["/my-page", "/my-questions"].includes(no
 
 const activateMyInterviewBookmarkSet = () => {
   state.myInterview.activeSetId = MY_INTERVIEW_BOOKMARK_SET_ID;
+  state.myInterview.markFilter = "all";
+  state.myInterview.mockFilter = "all";
   state.myInterview.expandedAnswerKey = "";
   state.myInterview.titleEditing = false;
   state.myInterview.subtitleEditing = false;
@@ -717,6 +720,94 @@ const routeForView = (view) => {
     return `/practice?${params.toString()}`;
   }
   return null;
+};
+
+const SITE_ORIGIN = "https://xn--e42b13ak0f.kr";
+const DEFAULT_SEO_META = {
+  title: "반도체 면접 뿌수기",
+  description: "반도체 공정기술·양산기술, Package & Test, 소자, 인성 면접을 실전처럼 준비하세요. 400개 이상의 직무 질문, 40초·2분 모범 답안, MY 면접 세트, 모의면접 복기까지 한 번에 제공합니다.",
+  path: "/",
+};
+const ROLE_SEO_META = {
+  process: {
+    title: "공정기술·양산기술 질문 모음 | 반면뿌",
+    description: "반도체 공정기술·양산기술 직무 면접 예상 질문과 40초·2분 모범 답안을 카테고리·난이도별로 확인하고 연습하세요.",
+    path: "/questions",
+  },
+  "package-test": {
+    title: "Package & Test 면접 질문 모음 | 반면뿌",
+    description: "반도체 패키징, 후공정, 테스트, 신뢰성, 불량 분석 직무 면접 질문과 모범 답안을 확인하고 연습하세요.",
+    path: "/questions?role=package-test",
+  },
+  device: {
+    title: "반도체 소자 면접 질문 모음 | 반면뿌",
+    description: "MOSFET, CMOS 스케일링, 메모리 소자, 신뢰성 등 반도체 소자 직무 면접 질문과 모범 답안을 연습하세요.",
+    path: "/questions?role=device",
+  },
+  personality: {
+    title: "반도체 인성 면접 질문 모음 | 반면뿌",
+    description: "자기소개, 지원동기, 팀워크, 실패경험 등 반도체 인성 면접 예상 질문과 권장·지양 답변 가이드를 확인하세요.",
+    path: "/questions?type=personality",
+  },
+};
+
+const setMetaContent = (selector, value) => {
+  const node = document.querySelector(selector);
+  if (node && value) {
+    node.setAttribute("content", value);
+  }
+};
+
+const syncPageSeoMeta = (view) => {
+  let meta = DEFAULT_SEO_META;
+  if (view === "question-bank") {
+    meta = ROLE_SEO_META[state.questionBank.role] || {
+      title: `${questionBankRole().shortLabel} 면접 질문 모음 | 반면뿌`,
+      description: questionBankRole().description || DEFAULT_SEO_META.description,
+      path: routeForView("question-bank") || "/questions",
+    };
+  } else if (view === "home") {
+    meta = {
+      title: "반도체 모의 면접 연습 | 반면뿌",
+      description: "공정기술·양산기술, Package & Test, 소자 직무 실전 모의면접. 타이머와 녹화 복기로 말하기 감각을 완성하세요.",
+      path: "/mock-interview",
+    };
+  } else if (view === "my-interview") {
+    meta = {
+      title: "MY 면접 세트 관리 | 반면뿌",
+      description: "나만의 반도체 면접 질문 세트를 만들고 답안 메모, 꼬리질문, PDF 내보내기로 체계적으로 대비하세요.",
+      path: "/my-interview",
+    };
+  } else if (view === "contact") {
+    meta = {
+      title: "문의하기 | 반면뿌",
+      description: "반도체 면접 뿌수기 문제 오류 제보, 기능 제안, 직무 추가 요청 및 협업 문의 안내입니다.",
+      path: "/contact",
+    };
+  } else if (view === "quick-practice") {
+    const question = quickPracticeQuestion();
+    if (question?.text) {
+      const shortText = question.text.length > 52 ? `${question.text.slice(0, 52)}...` : question.text;
+      meta = {
+        title: `${shortText} | 반면뿌`,
+        description: `${question.category} 면접 질문 빠른 연습. 40초·2분 모범 답안과 키워드를 보며 직접 말해보세요.`,
+        path: `/practice?role=${questionRoleId(question)}&id=${question.id}`,
+      };
+    }
+  }
+
+  const canonicalUrl = `${SITE_ORIGIN}${meta.path}`;
+  document.title = meta.title;
+  setMetaContent('meta[name="description"]', meta.description);
+  setMetaContent('meta[property="og:title"]', meta.title);
+  setMetaContent('meta[property="og:description"]', meta.description);
+  setMetaContent('meta[property="og:url"]', canonicalUrl);
+  setMetaContent('meta[name="twitter:title"]', meta.title);
+  setMetaContent('meta[name="twitter:description"]', meta.description);
+  const canonicalLink = document.querySelector('link[rel="canonical"]');
+  if (canonicalLink) {
+    canonicalLink.setAttribute("href", canonicalUrl);
+  }
 };
 
 const updateAppRoute = (view, { replace = false } = {}) => {
@@ -919,6 +1010,7 @@ const setView = (view, options = {}) => {
   if (updateRoute) {
     updateAppRoute(nextView, { replace: replaceRoute });
   }
+  syncPageSeoMeta(nextView);
   window.scrollTo(0, 0);
 };
 
@@ -3419,6 +3511,7 @@ const setQuestionBankRole = (roleId) => {
   renderQuestionBank();
   if (elements.questionBankView.classList.contains("active")) {
     updateAppRoute("question-bank");
+    syncPageSeoMeta("question-bank");
   }
 };
 
@@ -4082,6 +4175,7 @@ const normalizeMyInterviewItem = (item) => {
       answerOverride: String(item.answerOverride || "").trim(),
       followUps: normalizeMyInterviewFollowUps(item.followUps),
       mark: normalizeMyInterviewMark(item.mark),
+      mockSelected: Boolean(item.mockSelected),
       addedAt: Number(item.addedAt) || Date.now(),
     };
   }
@@ -4096,6 +4190,7 @@ const normalizeMyInterviewItem = (item) => {
       answer: String(item.answer || "").trim(),
       followUps: normalizeMyInterviewFollowUps(item.followUps),
       mark: normalizeMyInterviewMark(item.mark),
+      mockSelected: Boolean(item.mockSelected),
       addedAt: Number(item.addedAt) || Date.now(),
     };
   }
@@ -4439,8 +4534,14 @@ const myInterviewFollowUpQuestionsForItem = (item, parentQuestion) => {
   });
 };
 
+const myInterviewSessionItemsForSet = (set) => {
+  const items = set?.items || [];
+  const selectedItems = items.filter((item) => item.mockSelected && myInterviewQuestionFromItem(item));
+  return selectedItems.length ? selectedItems : items;
+};
+
 const myInterviewSessionQuestionsForSet = (set) =>
-  (set?.items || []).flatMap((item) => {
+  myInterviewSessionItemsForSet(set).flatMap((item) => {
     const question = myInterviewQuestionFromItem(item);
     if (!question?.text) return [];
     return [question, ...myInterviewFollowUpQuestionsForItem(item, question)];
@@ -4470,6 +4571,12 @@ const myInterviewMarkMatchesFilter = (item) => {
   if (filter === "none") return !mark;
   return mark === filter;
 };
+
+const myInterviewMockSelectedCount = (set) =>
+  (set?.items || []).filter((item) => myInterviewQuestionFromItem(item) && item.mockSelected).length;
+
+const myInterviewMockMatchesFilter = (item) =>
+  state.myInterview.mockFilter === "selected" ? Boolean(item.mockSelected) : true;
 
 const myInterviewMarkCounts = (set) => {
   const counts = { all: 0, none: 0, green: 0, yellow: 0, red: 0 };
@@ -4503,6 +4610,7 @@ const renderMyInterviewMarkFilter = (set) => {
   if (!elements.myInterviewMarkFilter) return;
   const bookmarkSet = isMyInterviewBookmarkSet(set);
   const counts = myInterviewMarkCounts(set);
+  const mockSelectedCount = myInterviewMockSelectedCount(set);
   elements.myInterviewMarkFilter.hidden = bookmarkSet || counts.all === 0;
   if (elements.myInterviewMarkFilter.hidden) {
     elements.myInterviewMarkFilter.innerHTML = "";
@@ -4512,13 +4620,21 @@ const renderMyInterviewMarkFilter = (set) => {
     ? state.myInterview.markFilter
     : "all";
   state.myInterview.markFilter = activeFilter;
-  elements.myInterviewMarkFilter.innerHTML = MY_INTERVIEW_MARK_FILTERS
+  state.myInterview.mockFilter = state.myInterview.mockFilter === "selected" ? "selected" : "all";
+  const markFilterHtml = MY_INTERVIEW_MARK_FILTERS
     .map((filter) => `
       <button class="my-interview-mark-filter-button ${filter.id === activeFilter ? "active" : ""} ${filter.tone || ""}" type="button" data-my-interview-mark-filter="${escapeHtml(filter.id)}" aria-label="${escapeHtml(`${filter.label} ${counts[filter.id] ?? 0}개`)}" title="${escapeHtml(filter.label)}" aria-pressed="${filter.id === activeFilter}">
         ${renderMyInterviewMarkIcon(filter.id)}
       </button>
     `)
     .join("");
+  elements.myInterviewMarkFilter.innerHTML = `
+    ${markFilterHtml}
+    <span class="my-interview-filter-divider" aria-hidden="true"></span>
+    <button class="my-interview-mock-filter-button ${state.myInterview.mockFilter === "selected" ? "active" : ""}" type="button" data-my-interview-mock-filter="selected" aria-label="${escapeHtml(`모의면접 선택 ${mockSelectedCount}개만 보기`)}" title="모의면접 선택한 질문만 보기" aria-pressed="${state.myInterview.mockFilter === "selected"}">
+      <i data-lucide="video"></i>
+    </button>
+  `;
 };
 
 const renderMyInterviewMarkMenu = (item, itemKey, disabled = false) => {
@@ -5268,9 +5384,27 @@ const renderMyInterviewQuestionList = (set) => {
 
   const visibleItems = (set.items || [])
     .map((item, index) => ({ item, index }))
-    .filter(({ item }) => myInterviewQuestionFromItem(item) && (bookmarkSet || myInterviewMarkMatchesFilter(item)));
+    .filter(({ item }) => myInterviewQuestionFromItem(item) && (bookmarkSet || (myInterviewMarkMatchesFilter(item) && myInterviewMockMatchesFilter(item))));
 
   if (questions.length > 0 && !visibleItems.length) {
+    if (!bookmarkSet && state.myInterview.mockFilter === "selected") {
+      if (state.myInterview.markFilter !== "all" && myInterviewMockSelectedCount(set) > 0) {
+        elements.myInterviewQuestionList.innerHTML = `
+          <div class="my-interview-filter-empty">
+            <strong>선택한 색상과 모의면접 조건에 맞는 질문이 없습니다.</strong>
+            <p>다른 색상 필터를 선택하거나 모의면접 선택 필터를 해제해보세요.</p>
+          </div>
+        `;
+        return;
+      }
+      elements.myInterviewQuestionList.innerHTML = `
+        <div class="my-interview-filter-empty">
+          <strong>모의면접 선택한 질문이 없습니다.</strong>
+          <p>질문 카드의 영상 아이콘을 눌러 모의면접에 포함할 질문을 선택하세요.</p>
+        </div>
+      `;
+      return;
+    }
     elements.myInterviewQuestionList.innerHTML = `
       <div class="my-interview-filter-empty">
         <strong>선택한 색상의 질문이 없습니다.</strong>
@@ -5304,9 +5438,18 @@ const renderMyInterviewQuestionList = (set) => {
             ${renderMyInterviewMarkMenu(item, key, bookmarkSet)}
           </div>
         `;
+      const mockSelected = Boolean(item.mockSelected);
+      const mockSelectLabel = mockSelected ? "모의면접 선택 해제" : "모의면접 선택";
+      const mockSelectButton = bookmarkSet
+        ? ""
+        : `
+          <button class="my-bookmark-icon-button my-interview-mock-select ${mockSelected ? "active" : ""}" type="button" data-my-interview-mock-select="${escapeHtml(key)}" aria-label="${mockSelectLabel}" title="${mockSelectLabel}" aria-pressed="${mockSelected}">
+            <i data-lucide="video"></i>
+          </button>
+        `;
       const removeLabel = bookmarkSet ? "북마크 해제" : "세트에서 제거";
       return `
-        <article class="my-interview-question-item ${expanded ? "expanded" : ""} ${bookmarkSet ? "bookmark-set-item" : ""} ${mark ? `marked-${escapeHtml(mark)}` : ""}" data-my-interview-item="${escapeHtml(key)}">
+        <article class="my-interview-question-item ${expanded ? "expanded" : ""} ${bookmarkSet ? "bookmark-set-item" : ""} ${mark ? `marked-${escapeHtml(mark)}` : ""} ${mockSelected ? "mock-selected" : ""}" data-my-interview-item="${escapeHtml(key)}">
           ${orderControl}
           <button class="my-bookmark-main my-question-answer-toggle" type="button" data-my-interview-answer="${escapeHtml(key)}" aria-expanded="${expanded}">
             <span class="my-bookmark-meta">
@@ -5318,9 +5461,12 @@ const renderMyInterviewQuestionList = (set) => {
             <strong>${escapeHtml(question.text)}</strong>
             ${renderMyInterviewFollowUpPreview(followUps)}
           </button>
-          <button class="my-bookmark-icon-button bookmark" type="button" data-my-interview-remove="${escapeHtml(key)}" aria-label="${removeLabel}" title="${removeLabel}">
-            <i data-lucide="${bookmarkSet ? "bookmark-x" : "x"}"></i>
-          </button>
+          <div class="my-interview-question-actions">
+            ${mockSelectButton}
+            <button class="my-bookmark-icon-button bookmark" type="button" data-my-interview-remove="${escapeHtml(key)}" aria-label="${removeLabel}" title="${removeLabel}">
+              <i data-lucide="${bookmarkSet ? "bookmark-x" : "x"}"></i>
+            </button>
+          </div>
           ${expanded ? renderMyInterviewAnswerPanel(item, question, { editable: !bookmarkSet }) : ""}
         </article>
       `;
@@ -5382,6 +5528,8 @@ const createMyInterviewSet = () => {
   };
   state.myInterview.sets.unshift(set);
   state.myInterview.activeSetId = set.id;
+  state.myInterview.markFilter = "all";
+  state.myInterview.mockFilter = "all";
   state.myInterview.setDrawerOpen = false;
   state.myInterview.expandedAnswerKey = "";
   state.myInterview.titleEditing = false;
@@ -5719,6 +5867,16 @@ const setMyInterviewQuestionMark = (itemKey, mark) => {
   renderMyInterview();
 };
 
+const toggleMyInterviewMockSelection = (itemKey) => {
+  const activeSet = myInterviewActiveSet();
+  const item = findMyInterviewItem(itemKey);
+  if (!activeSet || isMyInterviewBookmarkSet(activeSet) || !item) return;
+  item.mockSelected = !item.mockSelected;
+  activeSet.updatedAt = Date.now();
+  writeMyInterviewSets();
+  renderMyInterview();
+};
+
 const startMyInterviewAnswerEdit = (itemKey) => {
   if (isMyInterviewBookmarkSet(myInterviewActiveSet()) || !findMyInterviewItem(itemKey)) return;
   const hadDraft = Boolean(state.myInterview.answerEditDrafts[myInterviewCurrentAnswerEditDraftKey(itemKey)]);
@@ -5885,6 +6043,7 @@ const startMyInterviewSetPractice = () => {
   trackEvent("my_interview_set_quick_practice_start", {
     set_id: activeSet.id,
     question_count: questionsToPractice.length,
+    selected_count: myInterviewMockSelectedCount(activeSet),
   });
   openQuickPractice(questionsToPractice[0], {
     queueQuestions: questionsToPractice,
@@ -5899,6 +6058,7 @@ const startMyInterviewSetInterview = () => {
   trackEvent("my_interview_set_start", {
     set_id: activeSet.id,
     question_count: questionsToInterview.length,
+    selected_count: myInterviewMockSelectedCount(activeSet),
   });
   showStartEnvironmentModal({
     sessionQuestions: questionsToInterview,
@@ -6220,6 +6380,9 @@ const renderQuickPractice = () => {
 
   renderQuickPracticeAudioDock();
   renderQuickPracticePanel();
+  if (elements.quickPracticeView?.classList.contains("active")) {
+    syncPageSeoMeta("quick-practice");
+  }
 };
 
 const openQuickPractice = (question, options = {}) => {
@@ -7031,6 +7194,8 @@ const bindMyInterviewControls = () => {
     const button = event.target.closest("[data-my-interview-set]");
     if (!button) return;
     if (state.myInterview.activeSetId !== button.dataset.myInterviewSet) {
+      state.myInterview.markFilter = "all";
+      state.myInterview.mockFilter = "all";
       state.myInterview.expandedAnswerKey = "";
       state.myInterview.titleEditing = false;
       state.myInterview.subtitleEditing = false;
@@ -7115,9 +7280,24 @@ const bindMyInterviewControls = () => {
       return;
     }
 
+    const mockFilterButton = event.target.closest("[data-my-interview-mock-filter]");
+    if (mockFilterButton) {
+      state.myInterview.markMenuKey = "";
+      state.myInterview.mockFilter = state.myInterview.mockFilter === "selected" ? "all" : "selected";
+      renderMyInterview();
+      return;
+    }
+
     const markButton = event.target.closest("[data-my-interview-mark]");
     if (markButton) {
       setMyInterviewQuestionMark(markButton.dataset.myInterviewMark, markButton.dataset.myInterviewMarkValue);
+      return;
+    }
+
+    const mockSelectButton = event.target.closest("[data-my-interview-mock-select]");
+    if (mockSelectButton) {
+      state.myInterview.markMenuKey = "";
+      toggleMyInterviewMockSelection(mockSelectButton.dataset.myInterviewMockSelect);
       return;
     }
 
@@ -7640,7 +7820,4 @@ window.addEventListener("load", () => {
   initAuth().catch(() => {
     setAuthStatus("로그인 초기화에 실패했습니다.", "warning");
   });
-  if (openedView === "landing" && !shouldOpenSttTest() && !readPracticeQuestionId()) {
-    showStartupHelp();
-  }
 });

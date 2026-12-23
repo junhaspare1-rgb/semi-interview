@@ -8,11 +8,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SITE_URL = "https://xn--e42b13ak0f.kr"
 LASTMOD = date.today().isoformat()
+ASSET_VERSION = "20260519-seo-boost"
 
 SEO_CONFIG_PATH = ROOT / "data" / "seo-pages.json"
 QUESTION_SOURCES = {
     "process": ROOT / "data" / "process-questions.json",
     "package-test": ROOT / "data" / "package-test-questions.json",
+    "device": ROOT / "data" / "device-questions.json",
     "personality": ROOT / "data" / "personality-questions.json",
 }
 
@@ -20,25 +22,21 @@ APP_URLS = [
     ("/", "1.0"),
     ("/questions", "0.9"),
     ("/mock-interview", "0.8"),
+    ("/about.html", "0.6"),
     ("/contact", "0.5"),
-    ("/my-page", "0.5"),
     ("/privacy.html", "0.4"),
     ("/terms.html", "0.4"),
     ("/disclaimer.html", "0.4"),
 ]
 
-GENERATED_SLUGS = [
-    "semiconductor-interview-questions",
+LEGACY_SLUGS = [
     "sk-hynix-yangsang-technology-interview",
-    "sk-hynix-yangsan-technology-interview",
-    "samsung-process-technology-interview",
-    "sk-hynix-interview",
-    "samsung-interview",
 ]
 
 ROLE_LABELS = {
     "process": "공정기술/양산기술",
     "package-test": "Package & Test",
+    "device": "소자",
     "personality": "인성 면접",
 }
 
@@ -105,7 +103,8 @@ def load_questions():
 
 
 def select_questions(questions, page):
-    source_roles = set(page.get("sourceRoles") or [])
+    source_roles_order = list(page.get("sourceRoles") or [])
+    source_roles = set(source_roles_order)
     category_includes = set(page.get("categoryIncludes") or [])
     keyword_terms = [term.lower() for term in page.get("targetKeywords", [])]
     limit = int(page.get("questionLimit") or 20)
@@ -142,6 +141,38 @@ def select_questions(questions, page):
 
     selected = []
     seen = set()
+
+    if len(source_roles_order) >= 2:
+        buckets = {
+            role_id: sorted(
+                [q for q in candidates if q["roleId"] == role_id],
+                key=score,
+            )
+            for role_id in source_roles_order
+        }
+        pointers = {role_id: 0 for role_id in source_roles_order}
+        while len(selected) < limit:
+            progressed = False
+            for role_id in source_roles_order:
+                bucket = buckets.get(role_id) or []
+                ptr = pointers[role_id]
+                while ptr < len(bucket):
+                    candidate = bucket[ptr]
+                    ptr += 1
+                    key = (candidate["roleId"], str(candidate.get("id")))
+                    if key in seen:
+                        continue
+                    selected.append(candidate)
+                    seen.add(key)
+                    progressed = True
+                    break
+                pointers[role_id] = ptr
+                if len(selected) >= limit:
+                    break
+            if not progressed:
+                break
+        return selected
+
     for question in sorted(candidates, key=score):
         key = (question["roleId"], str(question.get("id")))
         if key in seen:
@@ -230,6 +261,7 @@ def base_head(page):
     return f"""<head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
   <title>{html_escape(page["title"])}</title>
   <meta name="description" content="{html_escape(page["description"])}" />
   <link rel="canonical" href="{html_escape(canonical)}" />
@@ -240,12 +272,35 @@ def base_head(page):
   <meta property="og:title" content="{html_escape(page["title"])}" />
   <meta property="og:description" content="{html_escape(page["description"])}" />
   <meta property="og:url" content="{html_escape(canonical)}" />
-  <meta property="og:image" content="{SITE_URL}/og-image.png" />
+  <meta property="og:image" content="{SITE_URL}/og-image-20260505.png" />
+  <meta property="og:image:secure_url" content="{SITE_URL}/og-image-20260505.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="{html_escape(page["h1"])}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="{html_escape(page["title"])}" />
   <meta name="twitter:description" content="{html_escape(page["description"])}" />
-  <meta name="twitter:image" content="{SITE_URL}/og-image.png" />
-  <link rel="stylesheet" href="/styles.css?v=20260503-seo-targets" />
+  <meta name="twitter:image" content="{SITE_URL}/og-image-20260505.png" />
+  <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
+  <link rel="stylesheet" href="/styles.css?v={ASSET_VERSION}" />
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-V8PWYYDSJC"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){{dataLayer.push(arguments);}}
+    gtag('js', new Date());
+
+    gtag('config', 'G-V8PWYYDSJC');
+  </script>
+  <!-- Microsoft Clarity -->
+  <script type="text/javascript">
+    (function(c,l,a,r,i,t,y){{
+        c[a]=c[a]||function(){{(c[a].q=c[a].q||[]).push(arguments)}};
+        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+    }})(window, document, "clarity", "script", "whfabvxf3v");
+  </script>
   <script type="application/ld+json">{json.dumps(structured_data, ensure_ascii=False, separators=(",", ":"))}</script>
 </head>"""
 
@@ -287,11 +342,81 @@ def structured_data_for_page(page):
     }
 
 
+def faq_structured_data(selected_questions):
+    entities = []
+    for question in selected_questions:
+        answer = answer_preview(question)
+        if not answer:
+            continue
+        entities.append(
+            {
+                "@type": "Question",
+                "name": question["question"],
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": answer,
+                },
+            }
+        )
+        if len(entities) >= 8:
+            break
+    if not entities:
+        return None
+    return {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": entities,
+    }
+
+
+def render_related_guides(page, pages_by_slug, all_pages):
+    related = []
+    seen = {page["slug"]}
+    for slug in page.get("relatedSlugs") or []:
+        target = pages_by_slug.get(slug)
+        if not target or slug in seen:
+            continue
+        related.append(target)
+        seen.add(slug)
+        if len(related) >= 6:
+            break
+    if len(related) < 6:
+        for candidate in all_pages:
+            slug = candidate["slug"]
+            if slug in seen:
+                continue
+            related.append(candidate)
+            seen.add(slug)
+            if len(related) >= 6:
+                break
+    if not related:
+        return ""
+
+    cards = "\n".join(
+        f"""<a class="seo-taxonomy-card" href="{html_escape(path_for_slug(target['slug']))}">
+  <span>{html_escape(target.get('group') or '면접 가이드')}</span>
+  <strong>{html_escape(target['h1'])}</strong>
+  <p>{html_escape(target['description'])}</p>
+</a>"""
+        for target in related
+    )
+    return f"""<section class="seo-section seo-related-guides">
+  <div class="seo-section-head">
+    <h2>함께 보면 좋은 반도체 면접 가이드</h2>
+    <p>기업별·직무별·공정별 예상 질문과 답변 예시를 이어서 확인해보세요.</p>
+  </div>
+  <div class="seo-taxonomy-grid">
+    {cards}
+  </div>
+</section>"""
+
+
 def header():
     return """<header class="top-nav seo-target-nav">
   <a class="brand" href="/"><span>반</span>도체 <span>면</span>접 <span>뿌</span>수기</a>
   <nav class="main-nav" aria-label="주요 메뉴">
     <a href="/questions">질문 모음</a>
+    <a href="/my-interview">MY 면접</a>
     <a href="/mock-interview">모의 면접</a>
     <a href="/contact">Contact</a>
   </nav>
@@ -310,7 +435,7 @@ def footer():
 </footer>"""
 
 
-def render_page(page, questions):
+def render_page(page, questions, pages_by_slug, all_pages):
     selected_questions = select_questions(questions, page)
     keyword_chips = "".join(
         f"<span>{html_escape(keyword)}</span>"
@@ -335,11 +460,22 @@ def render_page(page, questions):
                 "@type": "ListItem",
                 "position": index + 1,
                 "name": question["question"],
-                "url": absolute_url(app_practice_href(question)),
+                "url": absolute_url(
+                    "/questions?type=personality"
+                    if question["roleId"] == "personality"
+                    else app_practice_href(question)
+                ),
             }
             for index, question in enumerate(selected_questions)
         ],
     }
+    faq_data = faq_structured_data(selected_questions)
+    faq_script = (
+        f'\n  <script type="application/ld+json">{json.dumps(faq_data, ensure_ascii=False, separators=(",", ":"))}</script>'
+        if faq_data
+        else ""
+    )
+    related_section = render_related_guides(page, pages_by_slug, all_pages)
     path = path_for_slug(page["slug"])
     html = f"""<!doctype html>
 <html lang="ko">
@@ -372,12 +508,13 @@ def render_page(page, questions):
     </div>
     <div class="seo-question-list">{question_cards}</div>
   </section>
+  {related_section}
   <section class="seo-section seo-final-cta">
     <h2>읽는 것에서 끝내지 말고 직접 말해보세요.</h2>
     <p>반면뿌에서는 질문을 누르고 바로 답변 연습을 시작할 수 있습니다. 북마크와 학습 진도도 계정에 동기화됩니다.</p>
     <a class="black-button" href="/questions">질문 모음으로 이동</a>
   </section>
-  <script type="application/ld+json">{json.dumps(item_list, ensure_ascii=False, separators=(",", ":"))}</script>
+  <script type="application/ld+json">{json.dumps(item_list, ensure_ascii=False, separators=(",", ":"))}</script>{faq_script}
 </main>
 {footer()}
 </body>
@@ -408,8 +545,9 @@ def render_sitemap(pages):
     )
 
 
-def cleanup_previous_outputs():
-    for slug in GENERATED_SLUGS:
+def cleanup_previous_outputs(pages):
+    slugs = set(LEGACY_SLUGS) | {page["slug"] for page in pages}
+    for slug in slugs:
         target = ROOT / slug
         if target.exists() and target.is_dir():
             shutil.rmtree(target)
@@ -417,12 +555,13 @@ def cleanup_previous_outputs():
 
 def main():
     pages = load_json(SEO_CONFIG_PATH)
+    pages_by_slug = {page["slug"]: page for page in pages}
     questions = load_questions()
-    cleanup_previous_outputs()
+    cleanup_previous_outputs(pages)
 
     generated = []
     for page in pages:
-        path, question_count = render_page(page, questions)
+        path, question_count = render_page(page, questions, pages_by_slug, pages)
         generated.append((path, question_count))
 
     render_sitemap(pages)
