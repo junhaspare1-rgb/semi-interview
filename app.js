@@ -1963,7 +1963,7 @@ const getPricingConfig = () => window.BANMYEONPPU_PRICING_CONFIG || {
       originalPrice: 12900,
       price: 7900,
       aiCredits: 0,
-      checkoutUrl: "",
+      checkoutUrl: "https://www.latpeed.com/products/UlXyY",
     },
     {
       id: "pass-30",
@@ -1973,7 +1973,7 @@ const getPricingConfig = () => window.BANMYEONPPU_PRICING_CONFIG || {
       originalPrice: 29900,
       price: 14900,
       aiCredits: 5,
-      checkoutUrl: "",
+      checkoutUrl: "https://www.latpeed.com/products/UlXyY",
     },
     {
       id: "pass-90",
@@ -1983,10 +1983,10 @@ const getPricingConfig = () => window.BANMYEONPPU_PRICING_CONFIG || {
       originalPrice: 49900,
       price: 29900,
       aiCredits: 15,
-      checkoutUrl: "",
+      checkoutUrl: "https://www.latpeed.com/products/UlXyY",
     },
   ],
-  fallbackCheckoutUrl: "",
+  fallbackCheckoutUrl: "https://www.latpeed.com/products/UlXyY",
 };
 
 const getPricingPlans = () => {
