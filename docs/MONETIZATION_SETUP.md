@@ -31,8 +31,8 @@
 
 ```powershell
 python -B scripts\create_coupons.py --count 5 --days 30 --credits 5 --prefix PASS30
-# Lite 7일 벼락치기 쿠폰 예시
-python -B scripts\create_coupons.py --count 5 --days 7 --credits 0 --prefix LITE7 --label "반면뿌 7일 벼락치기 Lite"
+# 7일 벼락치기 쿠폰 예시
+python -B scripts\create_coupons.py --count 5 --days 7 --credits 0 --prefix PASS7 --label "반면뿌 7일 벼락치기"
 ```
 
 - 환경변수 없이 실행하면 **쿠폰 코드 목록**과 **Supabase SQL Editor용 `INSERT` 문**이 출력됩니다.

@@ -1957,7 +1957,7 @@ const getPricingConfig = () => window.BANMYEONPPU_PRICING_CONFIG || {
   plans: [
     {
       id: "pass-7",
-      name: "Lite 7일 벼락치기",
+      name: "7일 벼락치기",
       badge: "단기 집중",
       durationLabel: "7일 · 면접 직전 벼락치기",
       originalPrice: 12900,
