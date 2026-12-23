@@ -1,6 +1,7 @@
 import json
 import shutil
-from datetime import date
+from datetime import date, datetime, timezone
+from email.utils import format_datetime
 from html import escape
 from pathlib import Path
 
@@ -8,7 +9,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SITE_URL = "https://xn--e42b13ak0f.kr"
 LASTMOD = date.today().isoformat()
-ASSET_VERSION = "20260519-seo-boost"
+RSS_PUBDATE = format_datetime(datetime.now(timezone.utc))
+ASSET_VERSION = "20260519-naver-seo"
 
 SEO_CONFIG_PATH = ROOT / "data" / "seo-pages.json"
 QUESTION_SOURCES = {
@@ -53,6 +55,10 @@ def clean_text(value):
 
 def html_escape(value):
     return escape(str(value or ""), quote=True)
+
+
+def safe_cdata(value):
+    return str(value or "").replace("]]>", "]]]]><![CDATA[>")
 
 
 def absolute_url(path):
@@ -102,12 +108,50 @@ def load_questions():
     return questions
 
 
+def rotate_list(items, offset):
+    if not items:
+        return []
+    shift = int(offset or 0) % len(items)
+    if shift == 0:
+        return list(items)
+    return list(items[shift:]) + list(items[:shift])
+
+
+def round_robin_buckets(order, buckets, limit=None):
+    selected = []
+    seen = set()
+    pointers = {key: 0 for key in order}
+    while limit is None or len(selected) < limit:
+        progressed = False
+        for key in order:
+            bucket = buckets.get(key) or []
+            ptr = pointers[key]
+            while ptr < len(bucket):
+                candidate = bucket[ptr]
+                ptr += 1
+                item_key = (candidate["roleId"], str(candidate.get("id")))
+                if item_key in seen:
+                    continue
+                selected.append(candidate)
+                seen.add(item_key)
+                progressed = True
+                break
+            pointers[key] = ptr
+            if limit is not None and len(selected) >= limit:
+                break
+        if not progressed:
+            break
+    return selected
+
+
 def select_questions(questions, page):
     source_roles_order = list(page.get("sourceRoles") or [])
     source_roles = set(source_roles_order)
-    category_includes = set(page.get("categoryIncludes") or [])
+    category_order = list(page.get("categoryIncludes") or [])
+    category_includes = set(category_order)
     keyword_terms = [term.lower() for term in page.get("targetKeywords", [])]
     limit = int(page.get("questionLimit") or 20)
+    offset = int(page.get("questionOffset") or 0)
 
     candidates = []
     for question in questions:
@@ -139,41 +183,33 @@ def select_questions(questions, page):
         role_rank = 0 if question["roleId"] == "process" else 1
         return (-keyword_score, category_rank, role_rank, difficulty_rank, question["sourceIndex"])
 
-    selected = []
-    seen = set()
+    def order_within_role(items):
+        if len(category_order) >= 2:
+            active_cats = [
+                cat for cat in category_order if any(q.get("category") == cat for q in items)
+            ]
+            if len(active_cats) >= 2:
+                cat_buckets = {
+                    cat: rotate_list(
+                        sorted([q for q in items if q.get("category") == cat], key=score),
+                        offset,
+                    )
+                    for cat in active_cats
+                }
+                return round_robin_buckets(active_cats, cat_buckets)
+        return rotate_list(sorted(items, key=score), offset)
 
     if len(source_roles_order) >= 2:
-        buckets = {
-            role_id: sorted(
-                [q for q in candidates if q["roleId"] == role_id],
-                key=score,
-            )
+        role_buckets = {
+            role_id: order_within_role([q for q in candidates if q["roleId"] == role_id])
             for role_id in source_roles_order
         }
-        pointers = {role_id: 0 for role_id in source_roles_order}
-        while len(selected) < limit:
-            progressed = False
-            for role_id in source_roles_order:
-                bucket = buckets.get(role_id) or []
-                ptr = pointers[role_id]
-                while ptr < len(bucket):
-                    candidate = bucket[ptr]
-                    ptr += 1
-                    key = (candidate["roleId"], str(candidate.get("id")))
-                    if key in seen:
-                        continue
-                    selected.append(candidate)
-                    seen.add(key)
-                    progressed = True
-                    break
-                pointers[role_id] = ptr
-                if len(selected) >= limit:
-                    break
-            if not progressed:
-                break
-        return selected
+        return round_robin_buckets(source_roles_order, role_buckets, limit=limit)
 
-    for question in sorted(candidates, key=score):
+    ordered = order_within_role(candidates)
+    selected = []
+    seen = set()
+    for question in ordered:
         key = (question["roleId"], str(question.get("id")))
         if key in seen:
             continue
@@ -265,6 +301,7 @@ def base_head(page):
   <title>{html_escape(page["title"])}</title>
   <meta name="description" content="{html_escape(page["description"])}" />
   <link rel="canonical" href="{html_escape(canonical)}" />
+  <link rel="alternate" type="application/rss+xml" title="반도체 면접 뿌수기 RSS" href="{SITE_URL}/rss.xml" />
   <link rel="icon" type="image/png" href="/favicon.png" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ko_KR" />
@@ -290,7 +327,6 @@ def base_head(page):
     window.dataLayer = window.dataLayer || [];
     function gtag(){{dataLayer.push(arguments);}}
     gtag('js', new Date());
-
     gtag('config', 'G-V8PWYYDSJC');
   </script>
   <!-- Microsoft Clarity -->
@@ -428,9 +464,11 @@ def footer():
     return """<footer class="site-footer">
   <strong>반도체 면접 뿌수기</strong>
   <nav aria-label="법적 안내">
+    <a href="/about.html">서비스 소개</a>
     <a href="/privacy.html">개인정보처리방침</a>
     <a href="/terms.html">이용약관</a>
     <a href="/disclaimer.html">면책 고지</a>
+    <a href="/rss.xml">RSS</a>
   </nav>
 </footer>"""
 
@@ -521,7 +559,67 @@ def render_page(page, questions, pages_by_slug, all_pages):
 </html>
 """
     write_text(ROOT / page["slug"] / "index.html", html)
-    return path, len(selected_questions)
+    return path, selected_questions
+
+
+def render_rss_item_html(page, selected_questions):
+    guide_items = "".join(f"<li>{html_escape(item)}</li>" for item in page.get("guideBody", []))
+    notice_html = f"<p><strong>안내:</strong> {html_escape(page['notice'])}</p>" if page.get("notice") else ""
+    qa_items = []
+    for index, question in enumerate(selected_questions, 1):
+        answer = answer_preview(question)
+        keywords = ", ".join(question.get("keywords", [])[:5])
+        keyword_html = f"<p><strong>핵심 키워드:</strong> {html_escape(keywords)}</p>" if keywords else ""
+        qa_items.append(
+            f"<article>"
+            f"<h3>{index}. {html_escape(question['question'])}</h3>"
+            f"<p><em>[{html_escape(question['roleLabel'])} / {html_escape(question.get('category'))} / {html_escape(question.get('difficulty') or '면접')}]</em></p>"
+            f"<p>{html_escape(answer)}</p>"
+            f"{keyword_html}"
+            f"</article>"
+        )
+    return (
+        f"<p>{html_escape(page['intro'])}</p>"
+        f"{notice_html}"
+        f"<h2>{html_escape(page['guideTitle'])}</h2>"
+        f"<ol>{guide_items}</ol>"
+        f"<h2>자주 확인하는 면접 질문 및 답변 예시</h2>"
+        f"{''.join(qa_items)}"
+        f"<p><a href=\"{html_escape(absolute_url(path_for_slug(page['slug'])))}\">전체 가이드 보기</a></p>"
+    )
+
+
+def render_rss(pages, selected_by_slug):
+    items_xml = []
+    for page in pages:
+        slug = page["slug"]
+        link = absolute_url(path_for_slug(slug))
+        body_html = render_rss_item_html(page, selected_by_slug.get(slug, []))
+        items_xml.append(
+            f"""    <item>
+      <title>{html_escape(page["title"])}</title>
+      <link>{html_escape(link)}</link>
+      <guid isPermaLink="true">{html_escape(link)}</guid>
+      <pubDate>{RSS_PUBDATE}</pubDate>
+      <category>{html_escape(page.get("group") or "반도체 면접")}</category>
+      <description>{html_escape(page["description"])}</description>
+      <content:encoded><![CDATA[{safe_cdata(body_html)}]]></content:encoded>
+    </item>"""
+        )
+    rss = f"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>반도체 면접 뿌수기 (반면뿌)</title>
+    <link>{SITE_URL}/</link>
+    <atom:link href="{SITE_URL}/rss.xml" rel="self" type="application/rss+xml" />
+    <description>반도체 공정기술·양산기술, Package &amp; Test, 소자, 인성 면접 예상 질문과 답변 가이드 RSS 피드입니다.</description>
+    <language>ko</language>
+    <lastBuildDate>{RSS_PUBDATE}</lastBuildDate>
+{chr(10).join(items_xml)}
+  </channel>
+</rss>
+"""
+    write_text(ROOT / "rss.xml", rss)
 
 
 def sitemap_url(path, priority):
@@ -560,16 +658,19 @@ def main():
     cleanup_previous_outputs(pages)
 
     generated = []
+    selected_by_slug = {}
     for page in pages:
-        path, question_count = render_page(page, questions, pages_by_slug, pages)
-        generated.append((path, question_count))
+        path, selected_questions = render_page(page, questions, pages_by_slug, pages)
+        selected_by_slug[page["slug"]] = selected_questions
+        generated.append((path, len(selected_questions)))
 
     render_sitemap(pages)
+    render_rss(pages, selected_by_slug)
 
     print(f"SEO target pages generated: {len(generated)}")
     for path, question_count in generated:
         print(f"- {path} ({question_count} questions)")
-    print("sitemap.xml updated.")
+    print("sitemap.xml and rss.xml updated.")
 
 
 if __name__ == "__main__":

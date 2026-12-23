@@ -2362,7 +2362,8 @@ body.question-bank-active.question-bank-sidebar-collapsed .site-footer {
   color: var(--blue-dark);
 }
 
-.question-bank-hero h1 {
+.question-bank-hero h1,
+.question-bank-hero .view-heading {
   margin: 0;
   color: var(--ink);
   font-size: 24px;
@@ -5799,7 +5800,8 @@ body.my-interview-active .site-footer {
   color: #92400e;
 }
 
-.quick-practice-body h1 {
+.quick-practice-body h1,
+.quick-practice-body .view-heading {
   margin: 0;
   color: var(--ink);
   font-size: 14px;
@@ -6164,7 +6166,9 @@ body.my-interview-active .site-footer {
 }
 
 .about-shell h1,
-.contact-shell h1 {
+.about-shell .view-heading,
+.contact-shell h1,
+.contact-shell .view-heading {
   max-width: 900px;
   margin: 0;
   color: var(--ink);
@@ -6250,7 +6254,8 @@ body.my-interview-active .site-footer {
   margin-bottom: 14px;
 }
 
-.stt-test-hero h1 {
+.stt-test-hero h1,
+.stt-test-hero .view-heading {
   margin: 0;
   color: var(--ink);
   font-size: 36px;
@@ -6970,7 +6975,8 @@ input[type="number"] {
   margin: 0;
 }
 
-.device-check-header h1 {
+.device-check-header h1,
+.device-check-header .view-heading {
   margin: 0;
   text-align: center;
   font-size: 25px;
@@ -7565,7 +7571,8 @@ input[type="number"] {
   margin-bottom: 14px;
 }
 
-.result-hero h1 {
+.result-hero h1,
+.result-hero .view-heading {
   margin: 0;
   font-size: 30px;
   line-height: 1.28;
@@ -8759,7 +8766,8 @@ input[type="number"] {
     min-height: 0;
   }
 
-  .device-check-header h1 {
+  .device-check-header h1,
+.device-check-header .view-heading {
     text-align: left;
   }
 
@@ -9412,7 +9420,8 @@ input[type="number"] {
     margin-bottom: 12px;
   }
 
-  .question-bank-hero h1 {
+  .question-bank-hero h1,
+.question-bank-hero .view-heading {
     font-size: 24px;
   }
 
@@ -9739,7 +9748,8 @@ input[type="number"] {
     position: static;
   }
 
-  .quick-practice-body h1 {
+  .quick-practice-body h1,
+.quick-practice-body .view-heading {
     font-size: 14px;
     line-height: 1.55;
   }
@@ -9790,7 +9800,9 @@ input[type="number"] {
   }
 
   .about-shell h1,
-  .contact-shell h1 {
+  .about-shell .view-heading,
+  .contact-shell h1,
+  .contact-shell .view-heading {
     font-size: 32px;
   }
 
@@ -9834,7 +9846,8 @@ input[type="number"] {
     font-size: 13px;
   }
 
-  .device-check-header h1 {
+  .device-check-header h1,
+.device-check-header .view-heading {
     max-width: 360px;
     text-align: center;
     font-size: 22px;

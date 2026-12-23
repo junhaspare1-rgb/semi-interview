@@ -1,4 +1,11 @@
+User-agent: Yeti
+Allow: /
+Disallow: /api/
+Disallow: /dev-my-interview-bookmark-preview.html
+
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /dev-my-interview-bookmark-preview.html
 
 Sitemap: https://xn--e42b13ak0f.kr/sitemap.xml

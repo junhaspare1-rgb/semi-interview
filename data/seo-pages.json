@@ -40,7 +40,8 @@
     "intro": "양산기술 면접은 공정 원리뿐 아니라 수율 개선, 불량 원인 추정, 장비와 공정 조건을 함께 바라보는 관점이 중요합니다. 아래 질문들은 양산기술 직무를 준비할 때 우선적으로 정리하면 좋은 학습용 질문입니다.",
     "targetKeywords": ["SK하이닉스 양산기술 면접", "SK하이닉스 면접", "양산기술 면접 질문"],
     "sourceRoles": ["process"],
-    "categoryIncludes": ["포토(Lithography)", "식각(Etch)", "증착(Deposition)", "CMP", "공정통합 및 수율관리", "공정기술/양산기술 직무"],
+    "categoryIncludes": ["공정기술/양산기술 직무", "공정통합 및 수율관리", "CMP", "증착(Deposition)", "식각(Etch)", "포토(Lithography)"],
+    "questionOffset": 2,
     "questionLimit": 24,
     "relatedSlugs": [
       "sk-hynix-interview",
@@ -72,7 +73,8 @@
     "intro": "공정기술 면접에서는 단위 공정의 원리와 함께 공정 조건을 왜 조절하는지, 결과가 소자 특성과 수율에 어떤 영향을 주는지 설명하는 능력이 중요합니다. 아래 질문들은 특정 기업의 공식 기출이 아니라, 공정기술 직무 대비용으로 정리한 학습 콘텐츠입니다.",
     "targetKeywords": ["삼성전자 공정기술 면접", "삼성전자 면접", "공정기술 면접 질문"],
     "sourceRoles": ["process"],
-    "categoryIncludes": ["반도체 기초이론", "포토(Lithography)", "식각(Etch)", "증착(Deposition)", "산화(Oxidation)", "이온주입(Implant)", "공정통합 및 수율관리"],
+    "categoryIncludes": ["산화(Oxidation)", "이온주입(Implant)", "반도체 기초이론", "포토(Lithography)", "식각(Etch)", "증착(Deposition)", "공정통합 및 수율관리"],
+    "questionOffset": 5,
     "questionLimit": 24,
     "relatedSlugs": [
       "samsung-interview",
@@ -104,7 +106,8 @@
     "intro": "SK하이닉스 면접을 준비할 때는 직무 지식과 인성 답변을 분리해서 준비하되, 결국에는 내가 왜 이 직무에 적합한 사람인지 하나의 흐름으로 설명할 수 있어야 합니다. 아래 질문들은 반도체 직무와 인성면접을 함께 점검하기 위한 학습용 질문입니다.",
     "targetKeywords": ["SK하이닉스 면접", "SK하이닉스 직무 면접", "SK하이닉스 인성 면접"],
     "sourceRoles": ["process", "personality"],
-    "categoryIncludes": ["공정통합 및 수율관리", "공정기술/양산기술 직무", "식각(Etch)", "증착(Deposition)", "지원동기", "팀워크", "회사/산업"],
+    "categoryIncludes": ["공정기술/양산기술 직무", "공정통합 및 수율관리", "증착(Deposition)", "식각(Etch)", "팀워크", "회사/산업", "지원동기"],
+    "questionOffset": 7,
     "questionLimit": 24,
     "relatedSlugs": [
       "sk-hynix-yangsan-technology-interview",
@@ -136,7 +139,8 @@
     "intro": "삼성전자 면접을 준비할 때는 직무 기초, 단위 공정 이해, 문제 해결 경험, 지원동기를 균형 있게 준비하는 것이 좋습니다. 아래 질문들은 특정 기업의 공식 기출이 아니라, 반도체 직무 면접을 대비하기 위한 학습용 질문입니다.",
     "targetKeywords": ["삼성전자 면접", "삼성전자 직무 면접", "삼성전자 인성 면접"],
     "sourceRoles": ["process", "personality"],
-    "categoryIncludes": ["반도체 기초이론", "포토(Lithography)", "식각(Etch)", "증착(Deposition)", "지원동기", "실패경험", "회사/산업"],
+    "categoryIncludes": ["반도체 기초이론", "산화(Oxidation)", "이온주입(Implant)", "포토(Lithography)", "성격/가치관", "자기소개", "실패경험", "마무리"],
+    "questionOffset": 9,
     "questionLimit": 24,
     "relatedSlugs": [
       "samsung-process-technology-interview",
