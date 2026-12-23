@@ -1,15 +1,24 @@
 [
   {
     "slug": "semiconductor-interview-questions",
-    "title": "반도체 면접 질문 모음 | 공정기술·양산기술·후공정 패키징 대비",
-    "description": "현직자가 엄선한 공정기술, 양산기술, 패키징, 인성면접 기출·예상 문항을 확인하세요. 자주 나오는 질문과 답변 예시를 확인하고 모의 면접을 통해 연습하세요.",
+    "group": "종합",
+    "title": "반도체 면접 질문 모음 | 공정기술·양산기술·후공정 패키징·소자 대비",
+    "description": "현직자 관점으로 정리한 공정기술, 양산기술, Package & Test, 소자, 인성면접 예상 문항을 확인하세요. 자주 나오는 질문과 답변 예시를 보고 모의 면접으로 연습하세요.",
     "h1": "반도체 면접 질문 모음",
     "eyebrow": "반도체 면접 질문",
     "intro": "반도체 직무 면접은 개념을 아는 것에서 끝나지 않고, 말로 설명하는 힘이 중요합니다. 반면뿌는 실제 면접 준비에 바로 활용할 수 있도록 질문, 답변 예시, 핵심 키워드를 함께 정리합니다.",
     "targetKeywords": ["반도체 면접 질문", "반도체 직무 면접", "반도체 취업 면접"],
-    "sourceRoles": ["process", "package-test", "personality"],
+    "sourceRoles": ["process", "package-test", "device", "personality"],
     "categoryIncludes": [],
     "questionLimit": 24,
+    "relatedSlugs": [
+      "samsung-process-technology-interview",
+      "sk-hynix-yangsan-technology-interview",
+      "semiconductor-package-test-interview",
+      "semiconductor-device-interview",
+      "semiconductor-personality-interview",
+      "semiconductor-photo-lithography-interview"
+    ],
     "primaryCtaLabel": "면접 질문 확인하기",
     "primaryCtaHref": "/questions",
     "secondaryCtaLabel": "모의 면접 연습하기",
@@ -23,6 +32,7 @@
   },
   {
     "slug": "sk-hynix-yangsan-technology-interview",
+    "group": "기업별",
     "title": "SK하이닉스 양산기술 면접 대비 질문 모음 | 반면뿌",
     "description": "SK하이닉스 양산기술 면접을 준비하는 취준생을 위한 반도체 공정, 수율, 불량 분석, 장비 이슈 대응 중심 질문 모음입니다.",
     "h1": "SK하이닉스 양산기술 면접 대비 질문 모음",
@@ -32,6 +42,14 @@
     "sourceRoles": ["process"],
     "categoryIncludes": ["포토(Lithography)", "식각(Etch)", "증착(Deposition)", "CMP", "공정통합 및 수율관리", "공정기술/양산기술 직무"],
     "questionLimit": 24,
+    "relatedSlugs": [
+      "sk-hynix-interview",
+      "semiconductor-yield-defect-interview",
+      "semiconductor-etch-interview",
+      "semiconductor-deposition-interview",
+      "semiconductor-cmp-implant-interview",
+      "semiconductor-interview-questions"
+    ],
     "primaryCtaLabel": "양산기술 질문 더 보기",
     "primaryCtaHref": "/questions",
     "secondaryCtaLabel": "모의 면접으로 연습",
@@ -46,6 +64,7 @@
   },
   {
     "slug": "samsung-process-technology-interview",
+    "group": "기업별",
     "title": "삼성전자 공정기술 면접 대비 질문 모음 | 반면뿌",
     "description": "삼성전자 공정기술 면접을 준비하는 취준생을 위한 포토, 식각, 증착, 산화, 이온주입, 수율관리 중심 질문과 답변 예시입니다.",
     "h1": "삼성전자 공정기술 면접 대비 질문 모음",
@@ -53,8 +72,16 @@
     "intro": "공정기술 면접에서는 단위 공정의 원리와 함께 공정 조건을 왜 조절하는지, 결과가 소자 특성과 수율에 어떤 영향을 주는지 설명하는 능력이 중요합니다. 아래 질문들은 특정 기업의 공식 기출이 아니라, 공정기술 직무 대비용으로 정리한 학습 콘텐츠입니다.",
     "targetKeywords": ["삼성전자 공정기술 면접", "삼성전자 면접", "공정기술 면접 질문"],
     "sourceRoles": ["process"],
-    "categoryIncludes": ["반도체 기초이론", "포토(Lithography)", "식각(Etch)", "증착(Deposition)", "산화", "이온주입(Implant)", "공정통합 및 수율관리"],
+    "categoryIncludes": ["반도체 기초이론", "포토(Lithography)", "식각(Etch)", "증착(Deposition)", "산화(Oxidation)", "이온주입(Implant)", "공정통합 및 수율관리"],
     "questionLimit": 24,
+    "relatedSlugs": [
+      "samsung-interview",
+      "semiconductor-photo-lithography-interview",
+      "semiconductor-etch-interview",
+      "semiconductor-deposition-interview",
+      "semiconductor-cmp-implant-interview",
+      "semiconductor-interview-questions"
+    ],
     "primaryCtaLabel": "공정기술 질문 더 보기",
     "primaryCtaHref": "/questions",
     "secondaryCtaLabel": "답변 연습 시작",
@@ -69,6 +96,7 @@
   },
   {
     "slug": "sk-hynix-interview",
+    "group": "기업별",
     "title": "SK하이닉스 면접 대비 질문 모음 | 직무·인성 면접 준비",
     "description": "SK하이닉스 면접을 준비하는 취준생을 위해 반도체 직무 질문과 인성면접 질문을 함께 정리했습니다. 공정, 양산, 수율, 협업 경험 중심으로 대비해보세요.",
     "h1": "SK하이닉스 면접 대비 질문 모음",
@@ -78,6 +106,14 @@
     "sourceRoles": ["process", "personality"],
     "categoryIncludes": ["공정통합 및 수율관리", "공정기술/양산기술 직무", "식각(Etch)", "증착(Deposition)", "지원동기", "팀워크", "회사/산업"],
     "questionLimit": 24,
+    "relatedSlugs": [
+      "sk-hynix-yangsan-technology-interview",
+      "semiconductor-personality-interview",
+      "semiconductor-yield-defect-interview",
+      "semiconductor-package-test-interview",
+      "semiconductor-device-interview",
+      "samsung-interview"
+    ],
     "primaryCtaLabel": "면접 질문 확인하기",
     "primaryCtaHref": "/questions",
     "secondaryCtaLabel": "인성 질문 보기",
@@ -92,6 +128,7 @@
   },
   {
     "slug": "samsung-interview",
+    "group": "기업별",
     "title": "삼성전자 면접 대비 질문 모음 | 공정기술·인성 면접 준비",
     "description": "삼성전자 면접을 준비하는 취준생을 위해 공정기술 직무 질문과 인성면접 질문을 함께 정리했습니다. 반도체 직무 면접 답변 연습에 활용해보세요.",
     "h1": "삼성전자 면접 대비 질문 모음",
@@ -101,6 +138,14 @@
     "sourceRoles": ["process", "personality"],
     "categoryIncludes": ["반도체 기초이론", "포토(Lithography)", "식각(Etch)", "증착(Deposition)", "지원동기", "실패경험", "회사/산업"],
     "questionLimit": 24,
+    "relatedSlugs": [
+      "samsung-process-technology-interview",
+      "semiconductor-personality-interview",
+      "semiconductor-device-interview",
+      "semiconductor-package-test-interview",
+      "semiconductor-photo-lithography-interview",
+      "sk-hynix-interview"
+    ],
     "primaryCtaLabel": "면접 질문 확인하기",
     "primaryCtaHref": "/questions",
     "secondaryCtaLabel": "모의 면접 연습",
@@ -111,6 +156,254 @@
       "공정기술 질문은 개념, 공정 목적, 품질과 수율 영향까지 이어서 말하는 연습이 필요합니다.",
       "인성 질문은 좋은 말보다 실제 경험이 중요합니다. 본인의 역할, 판단 기준, 결과, 배운 점을 구체적으로 정리하세요.",
       "답변을 외우기보다 질문 의도를 파악하고 핵심 키워드를 빠뜨리지 않는 방식으로 반복 연습하는 것이 안정적입니다."
+    ]
+  },
+  {
+    "slug": "semiconductor-package-test-interview",
+    "group": "직무별",
+    "title": "반도체 패키징·테스트(후공정) 면접 질문 모음 | 반면뿌",
+    "description": "반도체 패키징, 후공정, 테스트, 신뢰성, 품질 분석 면접 예상 질문과 답변 예시입니다. Package & Test 직무 면접을 체계적으로 준비하세요.",
+    "h1": "반도체 패키징·테스트(후공정) 면접 질문 모음",
+    "eyebrow": "Package & Test 면접",
+    "intro": "후공정(Package & Test) 면접에서는 패키징 구조·공정·재료 원리뿐 아니라 테스트 측정과 신뢰성, 불량 분석 관점을 함께 설명해야 합니다. 직무 대비에 바로 활용할 수 있는 질문과 답변 예시를 모았습니다.",
+    "targetKeywords": ["반도체 패키징 면접", "후공정 면접 질문", "반도체 테스트 면접"],
+    "sourceRoles": ["package-test"],
+    "categoryIncludes": [],
+    "questionLimit": 24,
+    "relatedSlugs": [
+      "semiconductor-interview-questions",
+      "semiconductor-device-interview",
+      "semiconductor-yield-defect-interview",
+      "sk-hynix-yangsan-technology-interview",
+      "samsung-process-technology-interview",
+      "semiconductor-personality-interview"
+    ],
+    "primaryCtaLabel": "P&T 질문 전체 보기",
+    "primaryCtaHref": "/questions?role=package-test",
+    "secondaryCtaLabel": "모의 면접 연습",
+    "secondaryCtaHref": "/mock-interview",
+    "guideTitle": "패키징·테스트 직무 면접 준비 포인트",
+    "guideBody": [
+      "패키징 공정 순서(Dicing, Die Attach, Wire Bonding/Flip Chip, Molding 등)와 각 단계의 불량 원인을 한 흐름으로 묶어 설명해보세요.",
+      "HBM, TSV, 2.5D/3D 같은 Advanced Packaging 질문은 열 방출, warpage, 신호 무결성 관점을 함께 짚으면 설득력이 높아집니다.",
+      "테스트와 신뢰성 문항에서는 EDS, FT, 번인 테스트의 목적과 불량 검출·품질 보증 관점을 연결해 답변하세요."
+    ]
+  },
+  {
+    "slug": "semiconductor-device-interview",
+    "group": "직무별",
+    "title": "반도체 소자 면접 질문 모음 | MOSFET·메모리·신뢰성 대비",
+    "description": "반도체 소자 직무 면접을 준비하는 취준생을 위한 CMOS 구조, 스케일링, 메모리 소자, 전기적 특성, 신뢰성 예상 질문과 답변 예시입니다.",
+    "h1": "반도체 소자 면접 질문 모음",
+    "eyebrow": "반도체 소자 면접",
+    "intro": "소자 면접에서는 MOSFET·CMOS·메모리 소자의 동작 원리와 스케일링 한계, 공정 변화가 전기적 특성 및 신뢰성에 미치는 영향을 논리적으로 설명하는 능력이 핵심입니다.",
+    "targetKeywords": ["반도체 소자 면접", "소자 면접 질문", "MOSFET 면접 질문"],
+    "sourceRoles": ["device"],
+    "categoryIncludes": [],
+    "questionLimit": 24,
+    "relatedSlugs": [
+      "semiconductor-interview-questions",
+      "samsung-process-technology-interview",
+      "semiconductor-package-test-interview",
+      "semiconductor-photo-lithography-interview",
+      "semiconductor-deposition-interview",
+      "semiconductor-yield-defect-interview"
+    ],
+    "primaryCtaLabel": "소자 질문 전체 보기",
+    "primaryCtaHref": "/questions?role=device",
+    "secondaryCtaLabel": "모의 면접 연습",
+    "secondaryCtaHref": "/mock-interview",
+    "guideTitle": "소자 면접에서 깊이 있는 답변을 만드는 법",
+    "guideBody": [
+      "개념을 정의한 뒤 수식이나 물리 현상(밴드 다이어그램, 전계, 산란, 터널링 등)으로 원인을 설명하면 답변 완성도가 올라갑니다.",
+      "단채널 효과, DIBL, 누설전류 같은 문제는 구조적 해결책(FinFET, GAA)과 공정적 해결책(High-k, Halo, LDD)을 함께 제시하세요.",
+      "신뢰성(HCI, BTI, TDDB, ESD) 질문은 발생 메커니즘과 특성 변화, 예방 설계 방향까지 한 세트로 정리해두면 좋습니다."
+    ]
+  },
+  {
+    "slug": "semiconductor-personality-interview",
+    "group": "직무별",
+    "title": "반도체 인성 면접 질문 모음 | 지원동기·팀워크·실패경험",
+    "description": "반도체 기업 인성 면접에서 자주 확인하는 자기소개, 지원동기, 팀워크, 성격·가치관, 실패경험 예상 질문과 권장 답변 방향을 정리했습니다.",
+    "h1": "반도체 인성 면접 질문 모음",
+    "eyebrow": "반도체 인성 면접",
+    "intro": "직무 역량이 비슷하다면 최종 당락을 가르는 것은 인성 면접의 진정성과 일관성입니다. 자주 나오는 인성 질문과 답변 방향을 미리 점검하고, 내 경험을 반도체 직무와 연결해보세요.",
+    "targetKeywords": ["반도체 인성 면접", "인성 면접 질문 모음", "지원동기 면접 질문"],
+    "sourceRoles": ["personality"],
+    "categoryIncludes": [],
+    "questionLimit": 24,
+    "relatedSlugs": [
+      "semiconductor-interview-questions",
+      "samsung-interview",
+      "sk-hynix-interview",
+      "samsung-process-technology-interview",
+      "sk-hynix-yangsan-technology-interview",
+      "semiconductor-package-test-interview"
+    ],
+    "primaryCtaLabel": "인성 질문 전체 보기",
+    "primaryCtaHref": "/questions?type=personality",
+    "secondaryCtaLabel": "모의 면접 연습",
+    "secondaryCtaHref": "/mock-interview",
+    "guideTitle": "반도체 인성 면접 답변 정리 기준",
+    "guideBody": [
+      "질문의 의도를 먼저 파악하고, 추상적인 성격 표현보다 실제 행동·판단 기준·결과가 드러나는 에피소드를 선택하세요.",
+      "반도체 양산·공정 환경은 협업과 데이터 기반 소통이 중요하므로 팀워크와 갈등 해결 경험을 직무 태도와 연결하는 것이 효과적입니다.",
+      "실패나 단점 질문은 변명보다 원인 분석, 개선 행동, 이후 재발 방지 습관까지 이어지는 구조로 말해보세요."
+    ]
+  },
+  {
+    "slug": "semiconductor-photo-lithography-interview",
+    "group": "공정별",
+    "title": "반도체 포토(노광) 공정 면접 질문 모음 | DOF·CD·EUV",
+    "description": "반도체 포토(Lithography) 공정 면접을 위한 해상도, DOF, Rayleigh 방정식, EUV, Overlay, PR, OPC 관련 질문과 답변 예시를 정리했습니다.",
+    "h1": "반도체 포토(노광) 공정 면접 질문 모음",
+    "eyebrow": "포토 공정 면접",
+    "intro": "포토(Lithography)는 미세 패턴을 결정하는 핵심 공정으로, 공정기술·양산기술 면접에서 출제 비중이 높습니다. 주요 개념과 공정 변수, 불량 대응 질문을 한 번에 확인하세요.",
+    "targetKeywords": ["포토 공정 면접", "노광 공정 면접 질문", "DOF 해상도 면접"],
+    "sourceRoles": ["process"],
+    "categoryIncludes": ["포토(Lithography)"],
+    "questionLimit": 24,
+    "relatedSlugs": [
+      "semiconductor-etch-interview",
+      "semiconductor-deposition-interview",
+      "semiconductor-cmp-implant-interview",
+      "samsung-process-technology-interview",
+      "sk-hynix-yangsan-technology-interview",
+      "semiconductor-device-interview"
+    ],
+    "primaryCtaLabel": "공정기술 질문 더 보기",
+    "primaryCtaHref": "/questions",
+    "secondaryCtaLabel": "모의 면접 연습",
+    "secondaryCtaHref": "/mock-interview",
+    "guideTitle": "포토 공정 면접 핵심 체크리스트",
+    "guideBody": [
+      "해상도(R)와 초점심도(DOF)를 Rayleigh 방정식으로 연결해 NA, 파장(λ), k1의 트레이드오프를 설명할 수 있어야 합니다.",
+      "EUV 공정은 ArF Immersion 대비 광원, 반사형 광학계, 마스크 구조, Pellicle, Stochastics 이슈가 자주 물어보는 포인트입니다.",
+      "양산 관점에서는 CD 산포, Overlay 오차, Defect 발생 시 노광/트랙/계측 중 어떤 데이터를 먼저 확인할지 정리해두세요."
+    ]
+  },
+  {
+    "slug": "semiconductor-etch-interview",
+    "group": "공정별",
+    "title": "반도체 식각(Etch) 공정 면접 질문 모음 | 플라즈마·선택비",
+    "description": "반도체 식각(Etch) 공정 면접 대비용 건식/습식 식각, 이방성, 플라즈마, 선택비, RIE, ALE, 언더컷 관련 핵심 질문과 답변 예시입니다.",
+    "h1": "반도체 식각(Etch) 공정 면접 질문 모음",
+    "eyebrow": "식각 공정 면접",
+    "intro": "식각(Etch) 면접은 건식·습식 식각의 원리부터 플라즈마 제어 변수, 선택비와 이방성 균형, 공정 이상 현상 대응까지 폭넓게 다룹니다. 주요 질문과 40초 답변 예시를 확인하세요.",
+    "targetKeywords": ["식각 공정 면접", "Etch 면접 질문", "플라즈마 식각 면접"],
+    "sourceRoles": ["process"],
+    "categoryIncludes": ["식각(Etch)"],
+    "questionLimit": 24,
+    "relatedSlugs": [
+      "semiconductor-photo-lithography-interview",
+      "semiconductor-deposition-interview",
+      "semiconductor-yield-defect-interview",
+      "samsung-process-technology-interview",
+      "sk-hynix-yangsan-technology-interview",
+      "semiconductor-cmp-implant-interview"
+    ],
+    "primaryCtaLabel": "공정기술 질문 더 보기",
+    "primaryCtaHref": "/questions",
+    "secondaryCtaLabel": "모의 면접 연습",
+    "secondaryCtaHref": "/mock-interview",
+    "guideTitle": "식각 공정 면접 핵심 체크리스트",
+    "guideBody": [
+      "라디칼(화학적 반응)과 이온(물리적 충격)의 역할 차이를 구분하고, RIE에서 이방성이 확보되는 메커니즘을 명확히 말하세요.",
+      "선택비(Selectivity), 균일도(Uniformity), 식각률(Etch Rate), 프로파일(Undercut, Bowing, Taper)을 서로 연결해 설명하는 연습이 좋습니다.",
+      "장비 이슈 질문에서는 RF Power, 압력, 가스 유량, 온도, ESC, Chamber PM 주기 등 실제 제어 변수로 답변을 구체화하세요."
+    ]
+  },
+  {
+    "slug": "semiconductor-deposition-interview",
+    "group": "공정별",
+    "title": "반도체 증착(Deposition) 공정 면접 질문 모음 | CVD·PVD·ALD",
+    "description": "반도체 증착 공정 면접을 위한 CVD, PVD, ALD 비교, 스텝 커버리지, 박막 균일도, 스트레스, 전구체 관련 질문과 답변 예시를 정리했습니다.",
+    "h1": "반도체 증착(Deposition) 공정 면접 질문 모음",
+    "eyebrow": "증착 공정 면접",
+    "intro": "증착(Deposition)은 박막의 두께·조성·균일도와 계면 품질을 결정짓는 공정입니다. CVD·PVD·ALD 차이와 공정 조건, 불량 대응 질문을 바로 연습할 수 있습니다.",
+    "targetKeywords": ["증착 공정 면접", "CVD ALD 차이 면접", "박막 공정 면접 질문"],
+    "sourceRoles": ["process"],
+    "categoryIncludes": ["증착(Deposition)"],
+    "questionLimit": 24,
+    "relatedSlugs": [
+      "semiconductor-photo-lithography-interview",
+      "semiconductor-etch-interview",
+      "semiconductor-cmp-implant-interview",
+      "samsung-process-technology-interview",
+      "sk-hynix-yangsan-technology-interview",
+      "semiconductor-device-interview"
+    ],
+    "primaryCtaLabel": "공정기술 질문 더 보기",
+    "primaryCtaHref": "/questions",
+    "secondaryCtaLabel": "모의 면접 연습",
+    "secondaryCtaHref": "/mock-interview",
+    "guideTitle": "증착 공정 면접 핵심 체크리스트",
+    "guideBody": [
+      "PVD, CVD, ALD를 원리·온도·증착 속도·스텝 커버리지·막질 관점에서 비교 표처럼 머릿속에 정리해두면 어떤 질문에도 대응하기 쉽습니다.",
+      "ALD 질문에서는 자기 제한적 반응(Self-limiting reaction)과 Purge 단계의 목적, 고종횡비 구조에서의 장점을 꼭 언급하세요.",
+      "박막 스트레스, 파티클, 두께 균일도 저하 이슈는 전구체 공급, 챔버 온도, 압력, 플라즈마 조건과 연결해 설명하세요."
+    ]
+  },
+  {
+    "slug": "semiconductor-yield-defect-interview",
+    "group": "공정별",
+    "title": "반도체 수율·불량 분석 면접 질문 모음 | SPC·FDC·DOE",
+    "description": "반도체 수율관리, 공정통합(PI), 불량 분석, SPC, FDC, DOE, 공정기술·양산기술 직무 역할 중심 예상 질문과 답변 예시를 정리했습니다.",
+    "h1": "반도체 수율·불량 분석 면접 질문 모음",
+    "eyebrow": "수율·불량 분석 면접",
+    "intro": "양산기술·공정기술·공정통합 면접에서는 단위 공정 지식만큼이나 수율 저하 원인을 좁혀가는 문제 해결 흐름이 중요합니다. 데이터 기반 이상 감지와 직무 대응 질문을 모았습니다.",
+    "targetKeywords": ["반도체 수율 면접", "불량 분석 면접 질문", "SPC FDC 면접"],
+    "sourceRoles": ["process"],
+    "categoryIncludes": ["공정통합 및 수율관리", "공정기술/양산기술 직무"],
+    "questionLimit": 24,
+    "relatedSlugs": [
+      "sk-hynix-yangsan-technology-interview",
+      "samsung-process-technology-interview",
+      "semiconductor-photo-lithography-interview",
+      "semiconductor-etch-interview",
+      "semiconductor-package-test-interview",
+      "semiconductor-interview-questions"
+    ],
+    "primaryCtaLabel": "공정기술 질문 더 보기",
+    "primaryCtaHref": "/questions",
+    "secondaryCtaLabel": "모의 면접 연습",
+    "secondaryCtaHref": "/mock-interview",
+    "guideTitle": "수율·불량 분석 면접 답변 공식",
+    "guideBody": [
+      "이상 발생 시 '현상 확인 → 범위 특정(Lot/Wafer/Chamber/Position) → 데이터 교차 분석(SPC/FDC/Yield Map) → 가설 검증(DOE) → 재발 방지' 순서로 답하세요.",
+      "수율 유형(Random defect vs Systematic defect)에 따라 접근법과 확인 계측 장비가 다르다는 점을 짚으면 실무 감각이 돋보입니다.",
+      "공정기술과 양산기술 직무의 협업 구조, 설비·품질 부서와의 커뮤니케이션 경험도 함께 준비해두세요."
+    ]
+  },
+  {
+    "slug": "semiconductor-cmp-implant-interview",
+    "group": "공정별",
+    "title": "반도체 CMP·산화·이온주입·배선 면접 질문 모음 | 반면뿌",
+    "description": "반도체 CMP, 산화(Oxidation), 이온주입(Implant), 금속배선(Metallization), 세정(Cleaning) 핵심 면접 질문과 답변 예시를 한눈에 확인하세요.",
+    "h1": "반도체 CMP·산화·이온주입·배선 면접 질문 모음",
+    "eyebrow": "핵심 단위 공정 면접",
+    "intro": "포토·식각·증착 외에도 CMP, 산화, 이온주입, 금속배선, 세정은 면접에서 변별력을 만드는 단골 주제입니다. 단위 공정별 핵심 질문과 키워드를 한곳에서 빠르게 정리하세요.",
+    "targetKeywords": ["CMP 공정 면접", "이온주입 면접 질문", "금속배선 세정 면접"],
+    "sourceRoles": ["process"],
+    "categoryIncludes": ["CMP", "산화(Oxidation)", "이온주입(Implant)", "금속배선(Metallization)", "세정(Cleaning)"],
+    "questionLimit": 24,
+    "relatedSlugs": [
+      "semiconductor-photo-lithography-interview",
+      "semiconductor-etch-interview",
+      "semiconductor-deposition-interview",
+      "semiconductor-yield-defect-interview",
+      "samsung-process-technology-interview",
+      "sk-hynix-yangsan-technology-interview"
+    ],
+    "primaryCtaLabel": "공정기술 질문 더 보기",
+    "primaryCtaHref": "/questions",
+    "secondaryCtaLabel": "모의 면접 연습",
+    "secondaryCtaHref": "/mock-interview",
+    "guideTitle": "주요 단위 공정 면접 대비 포인트",
+    "guideBody": [
+      "CMP는 슬러리·패드·압력의 역할과 Dishing/Erosion 같은 평탄화 불량을, 산화는 건식/습식 산화 속도와 막질 차이를 구분해 말하세요.",
+      "이온주입은 도핑 농도·깊이(에너지/도즈), 채널링(Channeling) 방지, 열처리(Annealing) 활성화 과정을 묶어 답변하세요.",
+      "금속배선(Cu Damascene, EM, Low-k)과 세정(RCA 세정, 파티클/산화막/금속 오염 제거)은 소자 신뢰성과 수율 영향으로 마무리하면 좋습니다."
     ]
   }
 ]
