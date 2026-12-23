@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 
 ROLE_CONFIGS = {
     "process": {
-        "input": "data/process-questions.json",
+        "input": "functions/_data/source/process-questions.json",
         "label": "공정기술/양산기술",
         "short_label": "공정기술",
         "description": "반도체 양산 현장의 수율, 공정 조건, 불량 분석, 장비 이슈 대응 질문",
@@ -20,15 +20,23 @@ ROLE_CONFIGS = {
         "sort_order": 10,
     },
     "package-test": {
-        "input": "data/package-test-questions.json",
+        "input": "functions/_data/source/package-test-questions.json",
         "label": "Package & Test",
         "short_label": "Package & Test",
         "description": "후공정, 패키징, 테스트, 신뢰성, 품질 분석 면접 질문",
         "enabled": True,
         "sort_order": 20,
     },
+    "device": {
+        "input": "functions/_data/source/device-questions.json",
+        "label": "소자",
+        "short_label": "소자",
+        "description": "소자 구조, 전기적 특성, 차세대 디바이스, 신뢰성 중심 면접 질문",
+        "enabled": True,
+        "sort_order": 25,
+    },
     "personality": {
-        "input": "data/personality-questions.json",
+        "input": "functions/_data/source/personality-questions.json",
         "label": "인성 면접",
         "short_label": "인성 면접",
         "description": "자기소개, 지원동기, 협업, 문제해결, 가치관 중심 인성 면접 질문",

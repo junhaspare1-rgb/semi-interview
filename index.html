@@ -34,7 +34,7 @@
     <meta name="twitter:description" content="반도체 공정기술·P&T·소자·인성 면접 질문, MY 면접, 모의면접까지 한 번에 준비하세요." />
     <meta name="twitter:image" content="https://xn--e42b13ak0f.kr/og-image-20260505.png" />
     <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
-    <link rel="stylesheet" href="styles.css?v=20260519-naver-seo" />
+    <link rel="stylesheet" href="styles.css?v=20260519-monetization-v2" />
     <script type="application/ld+json">
       {"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"반도체 면접 뿌수기","alternateName":"반면뿌","url":"https://xn--e42b13ak0f.kr/","inLanguage":"ko-KR"},{"@type":"Organization","name":"반도체 면접 뿌수기","alternateName":"반면뿌","url":"https://xn--e42b13ak0f.kr/","logo":"https://xn--e42b13ak0f.kr/favicon.png"},{"@type":"WebApplication","name":"반도체 면접 뿌수기 (반면뿌)","url":"https://xn--e42b13ak0f.kr/","applicationCategory":"EducationalApplication","operatingSystem":"Web","inLanguage":"ko-KR","description":"반도체 공정기술·양산기술, Package & Test, 소자, 인성 면접 질문과 모범 답안, MY 면접 세트, 모의면접 복기를 제공하는 웹 서비스입니다.","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}]}
     </script>
@@ -55,14 +55,14 @@
           y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
       })(window, document, "clarity", "script", "whfabvxf3v");
     </script>
-    <script src="data/process-questions.js?v=20260505-1" defer></script>
-    <script src="data/package-test-questions.js?v=20260501-1" defer></script>
-    <script src="data/personality-questions.js?v=20260503-1" defer></script>
-    <script src="data/semiconductor-element-questions.js?v=20260504-2" defer></script>
+    <script src="data/process-questions.js?v=20260519-monetization-v2" defer></script>
+    <script src="data/package-test-questions.js?v=20260519-monetization-v2" defer></script>
+    <script src="data/personality-questions.js?v=20260519-monetization-v2" defer></script>
+    <script src="data/semiconductor-element-questions.js?v=20260519-monetization-v2" defer></script>
     <script src="data/auth-config.js?v=20260502-auth" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
-    <script src="app.js?v=20260519-naver-seo" defer></script>
+    <script src="app.js?v=20260519-monetization-v2" defer></script>
   </head>
   <body>
     <header class="top-nav">
@@ -95,6 +95,11 @@
         </button>
         <div class="account-menu" id="accountMenu" aria-hidden="true">
           <div class="account-menu-email" id="accountMenuEmail">-</div>
+          <div class="account-menu-plan" id="accountMenuPlan">무료 회원</div>
+          <button class="account-menu-item" id="accountMenuEntitlementButton" type="button">
+            <i data-lucide="ticket"></i>
+            <span>이용권 / 쿠폰 등록</span>
+          </button>
           <button class="account-menu-item account-menu-logout" id="accountMenuLogoutButton" type="button">
             <i data-lucide="log-out"></i>
             <span>로그아웃</span>
@@ -127,6 +132,7 @@
         <button type="button" data-view="my-interview">MY 면접</button>
         <button type="button" data-view="home">모의 면접</button>
         <button type="button" data-view="contact">Contact</button>
+        <button type="button" id="mobileMenuEntitlementButton">이용권 / 쿠폰 등록</button>
         <button type="button" id="mobileMenuHelpButton">개발자 메시지</button>
         <button type="button" id="mobileMenuAuthButton">로그인</button>
         <button type="button" id="mobileMenuLogoutButton" hidden>로그아웃</button>
@@ -1651,6 +1657,57 @@
           </button>
         </div>
         <div class="legal-content" id="legalContent"></div>
+      </section>
+    </div>
+    <div class="exit-modal" id="entitlementModal" aria-hidden="true">
+      <section class="exit-dialog entitlement-dialog" role="dialog" aria-modal="true" aria-labelledby="entitlementTitle">
+        <div class="help-dialog-head">
+          <div>
+            <p class="module-label">반면뿌 패스</p>
+            <h2 id="entitlementTitle">이용권 · 쿠폰 등록</h2>
+          </div>
+          <button class="icon-close" id="closeEntitlementButton" type="button" aria-label="이용권 창 닫기">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <p class="entitlement-reason" id="entitlementReason" hidden></p>
+
+        <div class="entitlement-status-card">
+          <div>
+            <span class="entitlement-status-label">현재 이용권</span>
+            <strong class="entitlement-plan-badge" id="entitlementPlanBadge">무료 회원</strong>
+            <p class="entitlement-expiry" id="entitlementExpiryText">쿠폰 코드를 등록하면 즉시 활성화됩니다.</p>
+          </div>
+          <div class="entitlement-credit-box">
+            <span>AI 크레딧</span>
+            <strong id="entitlementCreditsText">0회</strong>
+          </div>
+        </div>
+
+        <ul class="entitlement-benefits">
+          <li><i data-lucide="check-circle-2"></i><span>전 직무 449개 전체 질문 · 40초 모범 답안 무제한 열람</span></li>
+          <li><i data-lucide="check-circle-2"></i><span>2분 심화 스크립트 &amp; 인성 권장·피해야할 답변 전체 공개</span></li>
+          <li><i data-lucide="check-circle-2"></i><span>MY 면접 세트 무제한 생성 &amp; 면접장용 PDF 내보내기</span></li>
+          <li><i data-lucide="check-circle-2"></i><span>AI 모의면접 크레딧 포함 (오픈 시 즉시 사용 가능)</span></li>
+        </ul>
+
+        <form class="coupon-redeem-form" id="couponRedeemForm">
+          <label for="couponCodeInput">이용권 쿠폰 코드</label>
+          <div class="coupon-redeem-row">
+            <input id="couponCodeInput" type="text" maxlength="40" placeholder="예: PASS30-XXXX-XXXX" autocomplete="off" spellcheck="false" />
+            <button class="black-button" id="couponRedeemButton" type="submit">등록하기</button>
+          </div>
+          <p class="coupon-redeem-status" id="couponRedeemStatus" aria-live="polite"></p>
+        </form>
+
+        <div class="entitlement-guest-actions" id="entitlementGuestActions" hidden>
+          <button class="black-button" id="entitlementLoginButton" type="button">로그인하고 쿠폰 등록하기</button>
+        </div>
+
+        <p class="entitlement-help-note">
+          쿠폰 구매·제휴 문의는 <a href="/contact">Contact</a> 페이지로 연락해 주세요.
+        </p>
       </section>
     </div>
   </body>

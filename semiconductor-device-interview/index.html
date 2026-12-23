@@ -26,7 +26,7 @@
   <meta name="twitter:description" content="반도체 소자 직무 면접을 준비하는 취준생을 위한 CMOS 구조, 스케일링, 메모리 소자, 전기적 특성, 신뢰성 예상 질문과 답변 예시입니다." />
   <meta name="twitter:image" content="https://xn--e42b13ak0f.kr/og-image-20260505.png" />
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
-  <link rel="stylesheet" href="/styles.css?v=20260519-naver-seo" />
+  <link rel="stylesheet" href="/styles.css?v=20260519-monetization-v2" />
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-V8PWYYDSJC"></script>
   <script>
@@ -101,166 +101,6 @@
     <p class="seo-card-meta">
       <span>소자</span>
       <span>실전</span>
-      <span>CMOS 구조·Scaling</span>
-    </p>
-    <h3>소자 면적과 성능, 소비 전력의 관계(Power-Performance-Area Trade-off)를 설명하세요.</h3>
-    <div class="seo-keywords"><span>Power-Performance-Area Trade-Off</span><span>VDD</span><span>Vth</span><span>Multi-Vth</span><span>DTCO</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>PPA(Power-Performance-Area) Trade-off는 세 지표가 서로 상충하는 관계입니다. 성능 향상을 위해 VDD를 높이면 동적 전력이 VDD²에 비례해 증가하고, Vth를 낮추면 누설 전류가 지수적으로 증가합니다. 면적 축소는 비용은 낮추지만 SCE 심화와 변동성 증가를 유발합니다. 현대 공정은 Multi-Vth 조합, DVFS 적용, FinFET→GAA 구조 전환, 그리고 DTCO로 공정·설계를 공동 최적화하여 세 지표의 최적 균형점을 찾는 것이 소자 엔지니어의 핵심 역할입니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=7">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
-      <span>CMOS 구조·Scaling</span>
-    </p>
-    <h3>Short Channel Effect(SCE)의 종류(DIBL, Vth Roll-off 등)와 억제 방법을 설명하세요.</h3>
-    <div class="seo-keywords"><span>Short Channel Effect</span><span>Vth Roll-Off</span><span>DIBL</span><span>Punch-Through</span><span>Halo Implant</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>SCE(Short Channel Effect)는 채널 길이가 짧아지면서 소스·드레인 전기장이 채널을 침범해 발생하는 비이상적 현상입니다. 주요 종류로 Vth Roll-off(소스/드레인 공핍층 Charge Sharing으로 Vth 하락), DIBL(드레인 전압이 소스 측 장벽을 낮춰 Vth 추가 감소), Punch-through(공핍층 연결로 게이트 제어 불능)가 있습니다.</p><p>억제 방법으로는 Halo 이온 주입, 얕은 접합 형성, High-K/Metal Gate로 게이트 제어력 강화, FinFET·GAA 3D 구조 전환이 있습니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=8">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
-      <span>CMOS 구조·Scaling</span>
-    </p>
-    <h3>FinFET 구조의 장점과 Planar MOSFET 대비 개선점을 설명하세요.</h3>
-    <div class="seo-keywords"><span>FinFET</span><span>Electrostatic Control</span><span>Fully Depleted</span><span>Weff</span><span>RDF 감소</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>FinFET은 채널이 기판에서 수직 돌출된 Fin 형태이고 게이트가 3면(양 측면+상면)을 감싸는 3D 트랜지스터입니다. Planar MOSFET 대비 개선점은 네 가지입니다. 3면 게이트로 정전 제어력이 향상되어 DIBL·Vth Roll-off가 억제됩니다. Fully Depleted 동작으로 Ioff가 크게 감소합니다. 단위 풋프린트당 유효 채널 폭(Weff = 2Hfin+Wfin)이 증가하여 면적 효율이 높습니다.</p><p>낮은 채널 도핑으로 RDF에 의한 Vth 변동성이 감소합니다. 인텔이 22nm에서 처음 양산에 도입했습니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=9">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
-      <span>CMOS 구조·Scaling</span>
-    </p>
-    <h3>GAA(Gate-All-Around) 트랜지스터의 구조와 FinFET 대비 장점은?</h3>
-    <div class="seo-keywords"><span>GAA</span><span>Nanosheet</span><span>4면 게이트</span><span>Subthreshold Swing</span><span>CFET 확장</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>GAA(Gate-All-Around)는 나노시트 채널을 게이트가 4면 완전히 감싸는 구조입니다. 삼성 MBCFET, TSMC NSFET이 3nm 이하에서 양산 중입니다. FinFET 대비 장점은 세 가지입니다. 4면 포위로 DIBL이 현저히 낮고 Subthreshold Swing이 이상값에 더 가깝습니다. 나노시트 폭을 연속적으로 조절해 FinFET의 이산적 채널 폭 한계를 벗어나 NMOS·PMOS 전류를 독립 최적화할 수 있습니다.</p><p>또한 수직 적층 CFET 구조로의 확장이 용이하여 차세대 집적에 유리합니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=10">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
-      <span>CMOS 구조·Scaling</span>
-    </p>
-    <h3>High-K/Metal Gate(HKMG) 공정의 필요성과 장점을 설명하세요.</h3>
-    <div class="seo-keywords"><span>High-K</span><span>Metal Gate</span><span>EOT</span><span>Gate Leakage</span><span>Work Function</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>HKMG(High-K/Metal Gate)는 45nm 이후 도입된 게이트 스택 혁신입니다. 기존 SiO₂는 1nm 이하에서 직접 터널링 누설이 급증하고, Poly-Si Gate는 Poly Depletion으로 실효 Tox가 증가하는 문제가 있습니다. High-K 유전체(HfO₂, ε~22)는 물리적 두께를 3~4nm로 유지하면서 EOT를 0.5nm 수준으로 줄여 터널링 누설을 억제하고 Cox를 높입니다.</p><p>Metal Gate는 Poly Depletion을 완전히 제거하고 일함수 조절로 NMOS·PMOS Vth를 독립적으로 최적화합니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=11">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
-      <span>CMOS 구조·Scaling</span>
-    </p>
-    <h3>Strain Engineering(응력 공학)이 MOSFET 성능에 미치는 영향을 설명하세요.</h3>
-    <div class="seo-keywords"><span>Strain Engineering</span><span>Tensile Strain</span><span>Compressive Strain</span><span>Mobility</span><span>SiGe Source/Drain</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>Strain Engineering은 실리콘 채널에 의도적으로 기계적 응력을 가해 밴드 구조를 변형시키고 캐리어 이동도를 향상시키는 기술입니다. NMOS에는 채널 방향 인장 응력(Tensile Strain)을 가해 전도대가 분리되고 Valley 간 산란이 줄어 전자 이동도가 향상됩니다. PMOS에는 SiGe 소스/드레인 에피택시로 압축 응력(Compressive Strain)을 도입해 정공의 유효 질량을 낮추고 이동도를 높입니다.</p><p>각 소자에 최적 응력 방향이 달라 설계 시 응력 방향과 크기를 정밀 제어합니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=12">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
-      <span>CMOS 구조·Scaling</span>
-    </p>
-    <h3>Punch-through 현상이란 무엇이며 어떻게 방지하나요?</h3>
-    <div class="seo-keywords"><span>Punch-Through</span><span>공핍층 연결</span><span>Halo Implant</span><span>VDD 감소</span><span>FinFET/GAA</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>Punch-through는 MOSFET 채널이 매우 짧거나 Vds가 높을 때 소스·드레인 공핍층이 채널에서 연결되어 게이트 전압으로 전류를 제어할 수 없게 되는 현상입니다. SCE 중 가장 심각한 형태로 급격한 전류 증가와 소자 파괴로 이어집니다. 방지 방법은 세 가지입니다. Halo(Pocket) 이온 주입으로 채널 끝단 도핑을 높여 공핍층 확장을 억제합니다.</p><p>충분한 채널 길이를 확보하고 공급 전압(VDD)을 낮춥니다. FinFET·GAA 구조로 게이트가 채널을 여러 면에서 둘러싸 근본적으로 게이트 제어력을 강화합니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=13">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
-      <span>CMOS 구조·Scaling</span>
-    </p>
-    <h3>Multi-Vth(다중 문턱전압) 전략의 목적과 구현 방법을 설명하세요.</h3>
-    <div class="seo-keywords"><span>Multi-Vth</span><span>HVT</span><span>SVT</span><span>LVT</span><span>Work Function</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>Multi-Vth 전략은 동일 칩 내에 HVT·SVT·LVT 트랜지스터를 선택 배치하여 성능과 전력을 동시에 최적화하는 기법입니다. HVT는 Ioff가 작아 누설이 적지만 속도가 느려 비크리티컬 경로와 슬립 모드 회로에 사용합니다. LVT는 Ion이 커서 스위칭이 빠르지만 누설 전류가 많아 크리티컬 타이밍 경로에만 적용합니다.</p><p>SVT는 중간 특성으로 일반 경로에 사용합니다. 구현 방법으로는 채널 이온 주입으로 도핑 농도를 조절하거나, Metal Gate 일함수를 다르게 설정하여 구현하는 방식이 일반적입니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=14">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
-      <span>CMOS 구조·Scaling</span>
-    </p>
-    <h3>Gate Length 축소 시 발생하는 주요 문제점과 해결책을 설명하세요.</h3>
-    <div class="seo-keywords"><span>Gate Length</span><span>SCE</span><span>Leakage Current</span><span>Rext</span><span>Silicide</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>Gate Length 축소 시 발생하는 주요 문제는 세 가지입니다. 첫째, SCE 심화: 소스/드레인 전기장이 채널을 침범해 DIBL·Vth Roll-off·Punch-through가 악화됩니다. Halo 이온 주입, FinFET·GAA 구조로 해결합니다. 둘째, 누설 전류 증가: Vth 감소와 GIDL로 Ioff가 급증합니다.</p><p>High-K로 게이트 제어력을 강화합니다. 셋째, 외부 저항 비율 증가: Lgate 축소 시 Rext 비중이 커집니다. Silicide와 에피 S/D로 외부 저항을 감소시킵니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=15">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
-      <span>CMOS 구조·Scaling</span>
-    </p>
-    <h3>Poly-Silicon Gate에서 Metal Gate로 전환한 이유를 설명하세요.</h3>
-    <div class="seo-keywords"><span>Metal Gate</span><span>Poly Depletion</span><span>Work Function</span><span>High-K 안정성</span><span>Vth 조절</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>Poly-Si Gate에서 Metal Gate로 전환한 이유는 세 가지입니다. 첫째, Poly Depletion 제거입니다. 고농도 도핑 Poly-Si도 게이트-산화막 계면에 공핍층(~0.4nm)이 형성되어 실효 Tox가 증가하고 Ion이 저하됩니다. Metal Gate는 이를 완전히 제거합니다. 둘째, NMOS·PMOS Vth 독립 조절입니다.</p><p>Metal Gate 일함수를 각각 최적화합니다. 셋째, High-K 유전체와의 열적 안정성입니다. High-K와 Poly-Si 조합은 계면 반응으로 신뢰성이 낮습니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=16">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
       <span>Layout·설계 검증</span>
     </p>
     <h3>Layout Design Rule(LDR)이란 무엇이며 왜 중요한가요?</h3>
@@ -287,70 +127,6 @@
     </div>
   </div>
   <a class="seo-card-cta" href="/practice?role=device&amp;id=21">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
-      <span>단위 공정·공정 통합</span>
-    </p>
-    <h3>STI(Shallow Trench Isolation)의 목적과 공정 순서를 설명하세요.</h3>
-    <div class="seo-keywords"><span>STI</span><span>Trench Etch</span><span>Liner Oxidation</span><span>HDP-CVD Gapfill</span><span>CMP</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>STI(Shallow Trench Isolation)는 인접 소자 간 전기적 누설을 방지하는 소자 분리 구조로, LOCOS 대비 Bird&#x27;s Beak가 없어 면적 효율이 높습니다. 공정 순서는 다음과 같습니다. Pad Oxide·Si₃N₄ 증착 후 패터닝 → 실리콘 트렌치 식각 → 라이너 산화 → HDP-CVD로 SiO₂ 갭필 → CMP 평탄화 → Si₃N₄ 제거입니다.</p><p>STI 산화막이 채널에 압축 응력(STI Stress)을 가해 이동도와 Vth에 영향을 주므로 소자 레이아웃에서 SA·SB 거리 관리가 중요합니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=30">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
-      <span>단위 공정·공정 통합</span>
-    </p>
-    <h3>Shallow Junction 형성 기술과 이온 주입 후 활성화 공정을 설명하세요.</h3>
-    <div class="seo-keywords"><span>Shallow Junction</span><span>저에너지 Implant</span><span>PAI</span><span>RTA/Spike Anneal</span><span>Raised S/D</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>Shallow Junction 형성은 SCE 억제를 위해 소스/드레인 접합 깊이(Xj)를 Lgate/5 이하로 최소화하는 기술입니다. 저에너지 이온 주입으로 Xj를 줄이고, Pre-Amorphization Implant(PAI)로 결정 손상을 균일화해 활성화 효율을 높입니다. 활성화 공정으로 RTA·Spike·Laser Anneal을 사용해 도펀트를 활성화하면서 재확산을 최소화합니다.</p><p>에피택셜 Raised S/D로 저항을 낮추고 접합 깊이를 독립 제어하는 방법도 현대 공정에서 표준으로 사용됩니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=32">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
-      <span>단위 공정·공정 통합</span>
-    </p>
-    <h3>Spacer 공정의 목적과 LDD/Halo 구조와의 관계를 설명하세요.</h3>
-    <div class="seo-keywords"><span>Spacer</span><span>LDD</span><span>Halo Implant</span><span>Self-Alignment</span><span>Salicide 단락 방지</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>Spacer는 게이트 측면에 형성하는 절연막 구조로, LDD 및 Halo 이온 주입에서 자기 정렬 마스크 역할을 합니다. LDD 공정에서 게이트 패터닝 후 저농도(n-) 주입으로 LDD 영역을 형성하고, Spacer 형성 후 고농도(n+) 주입으로 S/D를 완성합니다. Spacer 덕분에 LDD 영역이 게이트 하부에 자기 정렬됩니다.</p><p>Halo는 채널 끝단에 반대 극성 이온을 주입해 Punch-through와 Vth Roll-off를 억제합니다. Spacer는 Salicide 형성 시 게이트-S/D 단락도 방지합니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=33">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
-      <span>단위 공정·공정 통합</span>
-    </p>
-    <h3>반도체 공정에서 Thermal Budget 개념과 그 중요성을 설명하세요.</h3>
-    <div class="seo-keywords"><span>Thermal Budget</span><span>Dopant Diffusion</span><span>Shallow Junction</span><span>3D Integration</span><span>Laser Anneal</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>Thermal Budget(열 예산)은 반도체 공정 전체에서 소자에 가해지는 온도와 시간의 누적 열적 영향입니다. 과다 시 도펀트 재확산으로 Shallow Junction이 무너지고, Silicide 상변화·계면 품질 저하가 발생합니다. 3D 구조 공정에서는 하부 소자 보호를 위해 상부 공정 온도를 400~500°C 이하로 제한해야 합니다.</p><p>공정 순서를 고온→저온 순서로 설계하고, RTA·Spike Anneal·Laser Anneal로 열 예산을 최소화합니다. Thermal Budget은 공정 통합 설계의 핵심 제약 조건입니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=34">연습하기</a>
 </article>
 <article class="seo-question-card seo-target-question">
   <div>
@@ -389,38 +165,6 @@
     <p class="seo-card-meta">
       <span>소자</span>
       <span>실전</span>
-      <span>리소그래피·패터닝</span>
-    </p>
-    <h3>Overlay 오차가 소자 특성에 미치는 영향을 설명하세요.</h3>
-    <div class="seo-keywords"><span>Overlay Error</span><span>Gate-Contact Short</span><span>Via 저항</span><span>OVL</span><span>수율</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>Overlay 오차는 연속 노광되는 두 레이어 패턴의 정렬 불일치입니다. 소자 특성 영향은 레이어에 따라 다릅니다. Gate-Contact Overlay 오차 시 컨택이 Active 영역을 벗어나 게이트-S/D 단락이 발생합니다. Via Overlay 오차 시 접촉 면적 감소로 저항이 급증합니다. 또한 게이트와 LDD 정렬이 틀어지면 비대칭 Vth와 Ion 변동이 생깁니다.</p><p>OVL = √(Δx²+Δy²)로 정량화하며, 첨단 노드에서는 수 nm 이내의 엄격한 관리가 수율과 소자 성능을 동시에 보장하는 데 필수입니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=39">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
-      <span>리소그래피·패터닝</span>
-    </p>
-    <h3>멀티 패터닝(SADP, SAQP) 기술의 원리와 EUV Single Patterning 대비 단점을 설명하세요.</h3>
-    <div class="seo-keywords"><span>SADP</span><span>SAQP</span><span>Spacer Patterning</span><span>Pitch Walking</span><span>Overlay Error</span></div>
-    <div class="seo-answer-preview">
-      <strong>답변 예시</strong>
-      <p>SADP(Self-Aligned Double Patterning)는 코어 패턴 측면에 ALD Spacer를 증착하고 코어를 제거하여 원래 피치의 1/2 피치를 구현하는 기술입니다. SAQP는 SADP를 두 번 적용해 1/4 피치를 구현합니다. EUV Single Patterning 대비 단점은 세 가지입니다. 공정 단계가 많아 비용·사이클 타임이 크게 증가합니다.</p><p>각 공정의 치수 오차가 누적되어 Pitch Walking(홀수·짝수 패턴 선폭 불균일)이 발생합니다. 여러 번의 패터닝으로 Overlay 오차 관리가 복잡해집니다.</p>
-    </div>
-  </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=41">연습하기</a>
-</article>
-<article class="seo-question-card seo-target-question">
-  <div>
-    <p class="seo-card-meta">
-      <span>소자</span>
-      <span>실전</span>
       <span>메모리 소자</span>
     </p>
     <h3>SRAM Bit-cell의 6T 구조와 Read/Write 동작 메커니즘을 설명하세요.</h3>
@@ -453,16 +197,288 @@
     <p class="seo-card-meta">
       <span>소자</span>
       <span>실전</span>
-      <span>메모리 소자</span>
+      <span>박막·배선·접촉</span>
     </p>
-    <h3>DRAM의 Refresh 특성과 Retention Time에 영향을 주는 소자 파라미터는?</h3>
-    <div class="seo-keywords"><span>Retention Time</span><span>Refresh</span><span>Ioff</span><span>GIDL</span><span>유전체 누설</span></div>
+    <h3>Silicide 공정의 목적과 대표적인 재료(TiSi2, CoSi2, NiSi)를 설명하세요.</h3>
+    <div class="seo-keywords"><span>Silicide</span><span>Salicide</span><span>Contact Resistance</span><span>NiSi</span><span>Selective Wet Etch</span></div>
     <div class="seo-answer-preview">
       <strong>답변 예시</strong>
-      <p>DRAM Retention Time(데이터 유지 시간)에 영향을 주는 누설 경로는 세 가지입니다. 첫째, 셀 트랜지스터 Ioff: Vth 감소나 GIDL(게이트-드레인 중첩 고전계 현상)로 커패시터 전하가 방전됩니다. 둘째, 커패시터 유전체 결함을 통한 누설로 저장 전하가 손실됩니다. 셋째, 스토리지 노드-기판 접합의 역방향 전류가 누설을 유발합니다.</p><p>고온에서 누설이 지수적으로 증가하므로 최악 동작 온도에서 Retention Time이 Refresh 주기(64ms)를 반드시 초과해야 소자가 정상 동작합니다.</p>
+      <p>Silicide는 금속과 실리콘의 반응으로 형성되는 금속-실리콘 화합물로, Salicide(자기 정렬) 공정을 통해 소스/드레인·게이트의 접촉 저항을 낮추고 RC 지연을 감소시킵니다. 재료별 특성: TiSi₂는 저저항이나 미세화 시 C49→C54 상변화가 어렵습니다. CoSi₂는 0.25~0.13μm 노드에서 사용됩니다. NiSi는 저온 형성(400°C)과 낮은 비저항으로 90nm 이하 표준이며 얕은 접합 소자에 유리합니다.</p><p>미반응 금속을 선택적 Wet Etch로 제거하여 자기 정렬이 완성됩니다.</p>
     </div>
   </div>
-  <a class="seo-card-cta" href="/practice?role=device&amp;id=45">연습하기</a>
+  <a class="seo-card-cta" href="/practice?role=device&amp;id=56">연습하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>CMOS 구조·Scaling</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">소자 면적과 성능, 소비 전력의...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>Power-Performance-Area Trade-Off</span><span>VDD</span><span>Vth</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>CMOS 구조·Scaling</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">Short Channel...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>Short Channel Effect</span><span>Vth Roll-Off</span><span>DIBL</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>CMOS 구조·Scaling</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">FinFET 구조의 장점과...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>FinFET</span><span>Electrostatic Control</span><span>Fully Depleted</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>CMOS 구조·Scaling</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">GAA(Gate-All-Aro...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>GAA</span><span>Nanosheet</span><span>4면 게이트</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>CMOS 구조·Scaling</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">High-K/Metal...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>High-K</span><span>Metal Gate</span><span>EOT</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>CMOS 구조·Scaling</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">Strain Engineeri...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>Strain Engineering</span><span>Tensile Strain</span><span>Compressive Strain</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>CMOS 구조·Scaling</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">Punch-through...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>Punch-Through</span><span>공핍층 연결</span><span>Halo Implant</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>CMOS 구조·Scaling</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">Multi-Vth(다중...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>Multi-Vth</span><span>HVT</span><span>SVT</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>CMOS 구조·Scaling</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">Gate Length 축소 시...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>Gate Length</span><span>SCE</span><span>Leakage Current</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>CMOS 구조·Scaling</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">Poly-Silicon...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>Metal Gate</span><span>Poly Depletion</span><span>Work Function</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>단위 공정·공정 통합</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">STI(Shallow...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>STI</span><span>Trench Etch</span><span>Liner Oxidation</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>단위 공정·공정 통합</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">Shallow Junction...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>Shallow Junction</span><span>저에너지 Implant</span><span>PAI</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>단위 공정·공정 통합</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">Spacer 공정의 목적과...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>Spacer</span><span>LDD</span><span>Halo Implant</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>단위 공정·공정 통합</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">반도체 공정에서 Thermal...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>Thermal Budget</span><span>Dopant Diffusion</span><span>Shallow Junction</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>리소그래피·패터닝</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">Overlay 오차가 소자...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>Overlay Error</span><span>Gate-Contact Short</span><span>Via 저항</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
+</article>
+<article class="seo-question-card seo-target-question locked-question-card">
+  <div>
+    <p class="seo-card-meta">
+      <span>소자</span>
+      <span>실전</span>
+      <span>리소그래피·패터닝</span>
+      <span class="bank-lock-badge">패스</span>
+    </p>
+    <h3><span class="seo-question-teaser">멀티 패터닝(SADP...</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span></h3>
+    <div class="seo-keywords"><span>SADP</span><span>SAQP</span><span>Spacer Patterning</span></div>
+    <div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>
+  </div>
+  <a class="seo-card-cta" href="/questions?role=device">답안 확인하기</a>
 </article></div>
   </section>
   <section class="seo-section seo-related-guides">
@@ -508,8 +524,8 @@
     <p>반면뿌에서는 질문을 누르고 바로 답변 연습을 시작할 수 있습니다. 북마크와 학습 진도도 계정에 동기화됩니다.</p>
     <a class="black-button" href="/questions">질문 모음으로 이동</a>
   </section>
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"name":"LDD(Lightly Doped Drain) 구조의 필요성을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=5"},{"@type":"ListItem","position":2,"name":"소자 면적과 성능, 소비 전력의 관계(Power-Performance-Area Trade-off)를 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=7"},{"@type":"ListItem","position":3,"name":"Short Channel Effect(SCE)의 종류(DIBL, Vth Roll-off 등)와 억제 방법을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=8"},{"@type":"ListItem","position":4,"name":"FinFET 구조의 장점과 Planar MOSFET 대비 개선점을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=9"},{"@type":"ListItem","position":5,"name":"GAA(Gate-All-Around) 트랜지스터의 구조와 FinFET 대비 장점은?","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=10"},{"@type":"ListItem","position":6,"name":"High-K/Metal Gate(HKMG) 공정의 필요성과 장점을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=11"},{"@type":"ListItem","position":7,"name":"Strain Engineering(응력 공학)이 MOSFET 성능에 미치는 영향을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=12"},{"@type":"ListItem","position":8,"name":"Punch-through 현상이란 무엇이며 어떻게 방지하나요?","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=13"},{"@type":"ListItem","position":9,"name":"Multi-Vth(다중 문턱전압) 전략의 목적과 구현 방법을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=14"},{"@type":"ListItem","position":10,"name":"Gate Length 축소 시 발생하는 주요 문제점과 해결책을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=15"},{"@type":"ListItem","position":11,"name":"Poly-Silicon Gate에서 Metal Gate로 전환한 이유를 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=16"},{"@type":"ListItem","position":12,"name":"Layout Design Rule(LDR)이란 무엇이며 왜 중요한가요?","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=20"},{"@type":"ListItem","position":13,"name":"DRC(Design Rule Check)와 LVS(Layout vs Schematic)의 차이점은?","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=21"},{"@type":"ListItem","position":14,"name":"STI(Shallow Trench Isolation)의 목적과 공정 순서를 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=30"},{"@type":"ListItem","position":15,"name":"Shallow Junction 형성 기술과 이온 주입 후 활성화 공정을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=32"},{"@type":"ListItem","position":16,"name":"Spacer 공정의 목적과 LDD/Halo 구조와의 관계를 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=33"},{"@type":"ListItem","position":17,"name":"반도체 공정에서 Thermal Budget 개념과 그 중요성을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=34"},{"@type":"ListItem","position":18,"name":"OPC(Optical Proximity Correction)의 필요성과 원리를 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=37"},{"@type":"ListItem","position":19,"name":"EUV(Extreme Ultraviolet) Lithography의 원리와 ArF 대비 장점을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=38"},{"@type":"ListItem","position":20,"name":"Overlay 오차가 소자 특성에 미치는 영향을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=39"},{"@type":"ListItem","position":21,"name":"멀티 패터닝(SADP, SAQP) 기술의 원리와 EUV Single Patterning 대비 단점을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=41"},{"@type":"ListItem","position":22,"name":"SRAM Bit-cell의 6T 구조와 Read/Write 동작 메커니즘을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=43"},{"@type":"ListItem","position":23,"name":"SRAM의 Static Noise Margin(SNM)이란 무엇이며 어떻게 개선하나요?","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=44"},{"@type":"ListItem","position":24,"name":"DRAM의 Refresh 특성과 Retention Time에 영향을 주는 소자 파라미터는?","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=45"}]}</script>
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"LDD(Lightly Doped Drain) 구조의 필요성을 설명하세요.","acceptedAnswer":{"@type":"Answer","text":"LDD(Lightly Doped Drain)는 소스/드레인 채널 인접부에 저농도 도핑 영역을 추가한 구조입니다. 기존 구조에서 드레인 근방 고전계로 Hot Carrier가 생성되어 게이트 산화막이나 Si/SiO₂ 계면에 주입되면 Vth 이동과 이동도 저하를 야기하는 HCI 열화가 발생합니다. LDD는 드레인 측 전기장 피크를 저농도 영역으로 분산시켜 최대 전기장을 낮추고 HCI를 효과적으로 억제합니다. Spacer 공정으로 자기 정렬 형성되며, 직렬 저항 증가로 Ion이 다소 감소하는 것이 단점입니다."}},{"@type":"Question","name":"소자 면적과 성능, 소비 전력의 관계(Power-Performance-Area Trade-off)를 설명하세요.","acceptedAnswer":{"@type":"Answer","text":"PPA(Power-Performance-Area) Trade-off는 세 지표가 서로 상충하는 관계입니다. 성능 향상을 위해 VDD를 높이면 동적 전력이 VDD²에 비례해 증가하고, Vth를 낮추면 누설 전류가 지수적으로 증가합니다. 면적 축소는 비용은 낮추지만 SCE 심화와 변동성 증가를 유발합니다. 현대 공정은 Multi-Vth 조합, DVFS 적용, FinFET→GAA 구조 전환, 그리고 DTCO로 공정·설계를 공동 최적화하여 세 지표의 최적 균형점을 찾는 것이 소자 엔지니어의 핵심 역할입니다."}},{"@type":"Question","name":"Short Channel Effect(SCE)의 종류(DIBL, Vth Roll-off 등)와 억제 방법을 설명하세요.","acceptedAnswer":{"@type":"Answer","text":"SCE(Short Channel Effect)는 채널 길이가 짧아지면서 소스·드레인 전기장이 채널을 침범해 발생하는 비이상적 현상입니다. 주요 종류로 Vth Roll-off(소스/드레인 공핍층 Charge Sharing으로 Vth 하락), DIBL(드레인 전압이 소스 측 장벽을 낮춰 Vth 추가 감소), Punch-through(공핍층 연결로 게이트 제어 불능)가 있습니다. 억제 방법으로는 Halo 이온 주입, 얕은 접합 형성, High-K/Metal Gate로 게이트 제어력 강화, FinFET·GAA 3D 구조 전환이 있습니다."}},{"@type":"Question","name":"FinFET 구조의 장점과 Planar MOSFET 대비 개선점을 설명하세요.","acceptedAnswer":{"@type":"Answer","text":"FinFET은 채널이 기판에서 수직 돌출된 Fin 형태이고 게이트가 3면(양 측면+상면)을 감싸는 3D 트랜지스터입니다. Planar MOSFET 대비 개선점은 네 가지입니다. 3면 게이트로 정전 제어력이 향상되어 DIBL·Vth Roll-off가 억제됩니다. Fully Depleted 동작으로 Ioff가 크게 감소합니다. 단위 풋프린트당 유효 채널 폭(Weff = 2Hfin+Wfin)이 증가하여 면적 효율이 높습니다. 낮은 채널 도핑으로 RDF에 의한 Vth 변동성이 감소합니다. 인텔이 22nm에서 처음 양산에 도입했습니다."}},{"@type":"Question","name":"GAA(Gate-All-Around) 트랜지스터의 구조와 FinFET 대비 장점은?","acceptedAnswer":{"@type":"Answer","text":"GAA(Gate-All-Around)는 나노시트 채널을 게이트가 4면 완전히 감싸는 구조입니다. 삼성 MBCFET, TSMC NSFET이 3nm 이하에서 양산 중입니다. FinFET 대비 장점은 세 가지입니다. 4면 포위로 DIBL이 현저히 낮고 Subthreshold Swing이 이상값에 더 가깝습니다. 나노시트 폭을 연속적으로 조절해 FinFET의 이산적 채널 폭 한계를 벗어나 NMOS·PMOS 전류를 독립 최적화할 수 있습니다. 또한 수직 적층 CFET 구조로의 확장이 용이하여 차세대 집적에 유리합니다."}},{"@type":"Question","name":"High-K/Metal Gate(HKMG) 공정의 필요성과 장점을 설명하세요.","acceptedAnswer":{"@type":"Answer","text":"HKMG(High-K/Metal Gate)는 45nm 이후 도입된 게이트 스택 혁신입니다. 기존 SiO₂는 1nm 이하에서 직접 터널링 누설이 급증하고, Poly-Si Gate는 Poly Depletion으로 실효 Tox가 증가하는 문제가 있습니다. High-K 유전체(HfO₂, ε~22)는 물리적 두께를 3~4nm로 유지하면서 EOT를 0.5nm 수준으로 줄여 터널링 누설을 억제하고 Cox를 높입니다. Metal Gate는 Poly Depletion을 완전히 제거하고 일함수 조절로 NMOS·PMOS Vth를 독립적으로 최적화합니다."}},{"@type":"Question","name":"Strain Engineering(응력 공학)이 MOSFET 성능에 미치는 영향을 설명하세요.","acceptedAnswer":{"@type":"Answer","text":"Strain Engineering은 실리콘 채널에 의도적으로 기계적 응력을 가해 밴드 구조를 변형시키고 캐리어 이동도를 향상시키는 기술입니다. NMOS에는 채널 방향 인장 응력(Tensile Strain)을 가해 전도대가 분리되고 Valley 간 산란이 줄어 전자 이동도가 향상됩니다. PMOS에는 SiGe 소스/드레인 에피택시로 압축 응력(Compressive Strain)을 도입해 정공의 유효 질량을 낮추고 이동도를 높입니다. 각 소자에 최적 응력 방향이 달라 설계 시 응력 방향과 크기를 정밀 제어합니다."}},{"@type":"Question","name":"Punch-through 현상이란 무엇이며 어떻게 방지하나요?","acceptedAnswer":{"@type":"Answer","text":"Punch-through는 MOSFET 채널이 매우 짧거나 Vds가 높을 때 소스·드레인 공핍층이 채널에서 연결되어 게이트 전압으로 전류를 제어할 수 없게 되는 현상입니다. SCE 중 가장 심각한 형태로 급격한 전류 증가와 소자 파괴로 이어집니다. 방지 방법은 세 가지입니다. Halo(Pocket) 이온 주입으로 채널 끝단 도핑을 높여 공핍층 확장을 억제합니다. 충분한 채널 길이를 확보하고 공급 전압(VDD)을 낮춥니다. FinFET·GAA 구조로 게이트가 채널을 여러 면에서 둘러싸 근본적으로 게이트 제어력을 강화합니다."}}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"name":"LDD(Lightly Doped Drain) 구조의 필요성을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=5"},{"@type":"ListItem","position":2,"name":"Layout Design Rule(LDR)이란 무엇이며 왜 중요한가요?","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=20"},{"@type":"ListItem","position":3,"name":"DRC(Design Rule Check)와 LVS(Layout vs Schematic)의 차이점은?","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=21"},{"@type":"ListItem","position":4,"name":"OPC(Optical Proximity Correction)의 필요성과 원리를 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=37"},{"@type":"ListItem","position":5,"name":"EUV(Extreme Ultraviolet) Lithography의 원리와 ArF 대비 장점을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=38"},{"@type":"ListItem","position":6,"name":"SRAM Bit-cell의 6T 구조와 Read/Write 동작 메커니즘을 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=43"},{"@type":"ListItem","position":7,"name":"SRAM의 Static Noise Margin(SNM)이란 무엇이며 어떻게 개선하나요?","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=44"},{"@type":"ListItem","position":8,"name":"Silicide 공정의 목적과 대표적인 재료(TiSi2, CoSi2, NiSi)를 설명하세요.","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=56"},{"@type":"ListItem","position":9,"name":"소자 면적과 성능, 소비 전력의...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=7"},{"@type":"ListItem","position":10,"name":"Short Channel...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=8"},{"@type":"ListItem","position":11,"name":"FinFET 구조의 장점과...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=9"},{"@type":"ListItem","position":12,"name":"GAA(Gate-All-Aro...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=10"},{"@type":"ListItem","position":13,"name":"High-K/Metal...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=11"},{"@type":"ListItem","position":14,"name":"Strain Engineeri...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=12"},{"@type":"ListItem","position":15,"name":"Punch-through...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=13"},{"@type":"ListItem","position":16,"name":"Multi-Vth(다중...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=14"},{"@type":"ListItem","position":17,"name":"Gate Length 축소 시...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=15"},{"@type":"ListItem","position":18,"name":"Poly-Silicon...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=16"},{"@type":"ListItem","position":19,"name":"STI(Shallow...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=30"},{"@type":"ListItem","position":20,"name":"Shallow Junction...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=32"},{"@type":"ListItem","position":21,"name":"Spacer 공정의 목적과...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=33"},{"@type":"ListItem","position":22,"name":"반도체 공정에서 Thermal...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=34"},{"@type":"ListItem","position":23,"name":"Overlay 오차가 소자...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=39"},{"@type":"ListItem","position":24,"name":"멀티 패터닝(SADP...","url":"https://xn--e42b13ak0f.kr/practice?role=device&id=41"}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"LDD(Lightly Doped Drain) 구조의 필요성을 설명하세요.","acceptedAnswer":{"@type":"Answer","text":"LDD(Lightly Doped Drain)는 소스/드레인 채널 인접부에 저농도 도핑 영역을 추가한 구조입니다. 기존 구조에서 드레인 근방 고전계로 Hot Carrier가 생성되어 게이트 산화막이나 Si/SiO₂ 계면에 주입되면 Vth 이동과 이동도 저하를 야기하는 HCI 열화가 발생합니다. LDD는 드레인 측 전기장 피크를 저농도 영역으로 분산시켜 최대 전기장을 낮추고 HCI를 효과적으로 억제합니다. Spacer 공정으로 자기 정렬 형성되며, 직렬 저항 증가로 Ion이 다소 감소하는 것이 단점입니다."}},{"@type":"Question","name":"Layout Design Rule(LDR)이란 무엇이며 왜 중요한가요?","acceptedAnswer":{"@type":"Answer","text":"LDR(Layout Design Rule)은 반도체 공정에서 제조 가능한 최소 치수와 간격을 규정하는 규칙으로, 공정 변동성에서도 소자가 정상 동작하도록 마진을 제공합니다. 포토리소그래피 해상도 한계, 식각 균일도, Overlay 오차, 박막 두께 변동 등이 복합 반영됩니다. 주요 항목은 최소 폭(Minimum Width), 최소 간격(Space), 최소 오버랩(Enclosure), 최소 면적(Area) 등입니다. LDR 위반 시 단선·단락·소자 불량이 발생하며, 첨단 노드로 갈수록 Rule 수가 기하급수적으로 증가합니다."}},{"@type":"Question","name":"DRC(Design Rule Check)와 LVS(Layout vs Schematic)의 차이점은?","acceptedAnswer":{"@type":"Answer","text":"DRC(Design Rule Check)는 레이아웃이 파운드리 제조 규칙(최소 폭·간격·면적 등)을 준수하는지 확인하는 검사로, 제조 가능성을 보장합니다. LVS(Layout vs Schematic)는 레이아웃에서 추출한 넷리스트가 회로 Schematic의 연결관계와 일치하는지 검증하는 검사로, 기능적 정확성을 보장합니다. DRC는 공정 관점, LVS는 회로 관점의 검증입니다. 테이프아웃 전 두 검사를 모두 통과해야 하며, Cadence Virtuoso·Synopsys IC Validator 등 EDA 툴로 자동화됩니다."}},{"@type":"Question","name":"OPC(Optical Proximity Correction)의 필요성과 원리를 설명하세요.","acceptedAnswer":{"@type":"Answer","text":"OPC(Optical Proximity Correction)는 빛의 회절·간섭으로 마스크 패턴이 웨이퍼에 왜곡 전사되는 광학 근접 효과를 보상하기 위해 마스크 패턴을 사전에 수정하는 기술입니다. 주요 왜곡으로 고립·밀집 라인의 선폭 차이(Iso-Dense Bias), 코너 라운딩, 라인 끝단 단축이 있습니다. 보정 방법은 Rule-Based OPC(단순 보정 규칙)와 Model-Based OPC(공정 시뮬레이션 기반 정밀 보정)로 나뉩니다. OPC 적용 후 마스크 패턴 복잡도가 높아지고 마스크 제작 비용이 크게 증가합니다."}},{"@type":"Question","name":"EUV(Extreme Ultraviolet) Lithography의 원리와 ArF 대비 장점을 설명하세요.","acceptedAnswer":{"@type":"Answer","text":"EUV(Extreme Ultraviolet) 리소그래피는 13.5nm 파장을 광원으로 사용하는 최첨단 노광 기술입니다. ArF(193nm) 대비 파장이 약 14배 짧아 해상도가 대폭 향상됩니다. ArF에서 7nm 패턴을 위해 필요한 SAQP 4중 패터닝을 EUV 단일 노광으로 대체해 공정 단계를 크게 줄이고 Overlay 오차를 감소시킵니다. 단, 광자 수 부족으로 인한 Shot Noise에 의한 LER 악화, EUV 마스크 결함 관리, 고출력 광원(250W 이상) 안정성 확보가 핵심 과제입니다."}},{"@type":"Question","name":"SRAM Bit-cell의 6T 구조와 Read/Write 동작 메커니즘을 설명하세요.","acceptedAnswer":{"@type":"Answer","text":"SRAM 6T 비트셀은 크로스 커플된 CMOS 인버터 2개(PU PMOS×2, PD NMOS×2)와 액세스 트랜지스터(PG NMOS×2)로 구성됩니다. 읽기(Read): WL을 High로 활성화하면 BL·BLB에 작은 차동 전압이 발생하고 Sense Amplifier가 이를 증폭합니다. PG와 PD의 전압 분배로 Q 노드 전압이 내려가는 Read Disturb가 핵심 설계 제약입니다. 쓰기(Write): BL을 강제로 구동하여 PG를 통해 Q 노드 전압을 원하는 값으로 반전시켜 래치 상태를 변경합니다."}},{"@type":"Question","name":"SRAM의 Static Noise Margin(SNM)이란 무엇이며 어떻게 개선하나요?","acceptedAnswer":{"@type":"Answer","text":"SNM(Static Noise Margin)은 SRAM 셀이 데이터를 안정적으로 유지할 수 있는 최대 노이즈 내성 지표입니다. 두 인버터의 VTC를 동시에 그린 Butterfly Curve에서 두 루프에 내접하는 최대 정사각형 한 변의 길이로 정의됩니다. SNM이 클수록 노이즈에 강합니다. 개선 방법으로는 PU PMOS를 약하게(폭 축소), PD NMOS를 강하게(폭 확대) 설계하여 Beta ratio를 높입니다. Vth 변동성(RDF) 감소와 VDD 증가, 낮은 Subthreshold Swing도 SNM 향상에 기여합니다."}},{"@type":"Question","name":"Silicide 공정의 목적과 대표적인 재료(TiSi2, CoSi2, NiSi)를 설명하세요.","acceptedAnswer":{"@type":"Answer","text":"Silicide는 금속과 실리콘의 반응으로 형성되는 금속-실리콘 화합물로, Salicide(자기 정렬) 공정을 통해 소스/드레인·게이트의 접촉 저항을 낮추고 RC 지연을 감소시킵니다. 재료별 특성: TiSi₂는 저저항이나 미세화 시 C49→C54 상변화가 어렵습니다. CoSi₂는 0.25~0.13μm 노드에서 사용됩니다. NiSi는 저온 형성(400°C)과 낮은 비저항으로 90nm 이하 표준이며 얕은 접합 소자에 유리합니다. 미반응 금속을 선택적 Wet Etch로 제거하여 자기 정렬이 완성됩니다."}}]}</script>
 </main>
 <footer class="site-footer">
   <strong>반도체 면접 뿌수기</strong>
