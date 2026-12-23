@@ -1956,6 +1956,16 @@ const getPricingConfig = () => window.BANMYEONPPU_PRICING_CONFIG || {
   earlyBirdLabel: "오픈 얼리버드 특가",
   plans: [
     {
+      id: "pass-7",
+      name: "Lite 7일 벼락치기",
+      badge: "단기 집중",
+      durationLabel: "7일 · 면접 직전 벼락치기",
+      originalPrice: 12900,
+      price: 7900,
+      aiCredits: 0,
+      checkoutUrl: "",
+    },
+    {
       id: "pass-30",
       name: "30일 패스",
       badge: "인기",
@@ -2014,7 +2024,7 @@ const renderPricingPlans = () => {
               <strong>${formatKrw(plan.price)}</strong>
               ${plan.originalPrice > plan.price ? `<del>${formatKrw(plan.originalPrice)}</del>` : ""}
             </div>
-            <span class="plan-meta">${escapeHtml(plan.durationLabel)} · AI ${Number(plan.aiCredits) || 0}회 포함</span>
+            <span class="plan-meta">${escapeHtml(plan.durationLabel)} · ${Number(plan.aiCredits) > 0 ? `AI ${Number(plan.aiCredits)}회 포함` : "전체 질문·PDF 이용"}</span>
           </button>
         `;
       })
@@ -2254,7 +2264,7 @@ const renderPremiumLockCard = ({ title, description, reason }) => `
       <p>${escapeHtml(description)}</p>
     </div>
     <button class="black-button" type="button" data-open-entitlement-modal="${escapeHtml(reason || title)}">
-      패스 이용권 보기 · 14,900원~
+      패스 이용권 보기 · 7,900원~
     </button>
   </div>
 `;

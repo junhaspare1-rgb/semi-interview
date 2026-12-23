@@ -10805,14 +10805,14 @@ body.my-questions-active .site-footer {
    Pricing Cards, Buy CTA, Early-Bird Notify & Collapsible Coupon Box
    ========================================================================== */
 .entitlement-dialog {
-  width: min(560px, calc(100vw - 28px));
+  width: min(640px, calc(100vw - 28px));
   max-height: calc(100vh - 36px);
   overflow-y: auto;
 }
 
 .entitlement-plan-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-top: 14px;
 }
@@ -10878,7 +10878,7 @@ body.my-questions-active .site-footer {
 }
 
 .plan-price-row strong {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 950;
   color: #0f172a;
 }

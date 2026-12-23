@@ -2,6 +2,16 @@ window.BANMYEONPPU_PRICING_CONFIG = {
   earlyBirdLabel: "오픈 얼리버드 특가",
   plans: [
     {
+      id: "pass-7",
+      name: "Lite 7일 벼락치기",
+      badge: "단기 집중",
+      durationLabel: "7일 · 면접 직전 벼락치기",
+      originalPrice: 12900,
+      price: 7900,
+      aiCredits: 0,
+      checkoutUrl: "",
+    },
+    {
       id: "pass-30",
       name: "30일 패스",
       badge: "인기",
