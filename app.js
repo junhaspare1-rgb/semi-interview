@@ -132,6 +132,8 @@ const state = {
     premiumUnlocked: false,
     loading: false,
     redeeming: false,
+    selectedPlanId: "pass-30",
+    notifySubmitting: false,
   },
   pendingView: "home",
   pendingPracticeIndex: null,
@@ -442,8 +444,16 @@ const cacheElements = () => {
     "helpModal",
     "legalModal",
     "entitlementModal",
+    "entitlementEyebrow",
     "closeEntitlementButton",
     "entitlementReason",
+    "entitlementPlanGrid",
+    "entitlementBuyButton",
+    "entitlementNotifyBox",
+    "entitlementNotifyForm",
+    "entitlementNotifyEmail",
+    "entitlementNotifyStatus",
+    "couponRedeemDetails",
     "entitlementPlanBadge",
     "entitlementExpiryText",
     "entitlementCreditsText",
@@ -1940,18 +1950,192 @@ const setCouponStatus = (message = "", tone = "muted") => {
   elements.couponRedeemStatus.dataset.tone = tone;
 };
 
-const showEntitlementModal = (reason = "") => {
+const formatKrw = (amount) => `${Number(amount || 0).toLocaleString("ko-KR")}원`;
+
+const getPricingConfig = () => window.BANMYEONPPU_PRICING_CONFIG || {
+  earlyBirdLabel: "오픈 얼리버드 특가",
+  plans: [
+    {
+      id: "pass-30",
+      name: "30일 패스",
+      badge: "인기",
+      durationLabel: "30일 · 자동결제 없음",
+      originalPrice: 29900,
+      price: 14900,
+      aiCredits: 5,
+      checkoutUrl: "",
+    },
+    {
+      id: "pass-90",
+      name: "90일 시즌 패스",
+      badge: "가성비 추천",
+      durationLabel: "90일 · 상·하반기 완벽 대비",
+      originalPrice: 49900,
+      price: 29900,
+      aiCredits: 15,
+      checkoutUrl: "",
+    },
+  ],
+  fallbackCheckoutUrl: "",
+};
+
+const getPricingPlans = () => {
+  const config = getPricingConfig();
+  return Array.isArray(config.plans) ? config.plans : [];
+};
+
+const getSelectedPricingPlan = () => {
+  const plans = getPricingPlans();
+  return plans.find((plan) => plan.id === state.entitlement.selectedPlanId) || plans[0] || null;
+};
+
+const renderPricingPlans = () => {
+  const config = getPricingConfig();
+  const plans = getPricingPlans();
+  const selected = getSelectedPricingPlan();
+  if (elements.entitlementEyebrow && config.earlyBirdLabel) {
+    elements.entitlementEyebrow.textContent = config.earlyBirdLabel;
+  }
+  if (elements.entitlementPlanGrid) {
+    elements.entitlementPlanGrid.innerHTML = plans
+      .map((plan) => {
+        const active = selected && plan.id === selected.id;
+        const discount = plan.originalPrice > plan.price
+          ? Math.round((1 - plan.price / plan.originalPrice) * 100)
+          : 0;
+        return `
+          <button class="entitlement-plan-card ${active ? "active" : ""}" type="button" role="radio" aria-checked="${active}" data-select-plan="${escapeHtml(plan.id)}">
+            <div class="plan-card-top">
+              <span class="plan-name">${escapeHtml(plan.name)}</span>
+              ${plan.badge ? `<span class="plan-badge">${escapeHtml(plan.badge)}</span>` : ""}
+            </div>
+            <div class="plan-price-row">
+              ${discount > 0 ? `<em class="plan-discount">${discount}%</em>` : ""}
+              <strong>${formatKrw(plan.price)}</strong>
+              ${plan.originalPrice > plan.price ? `<del>${formatKrw(plan.originalPrice)}</del>` : ""}
+            </div>
+            <span class="plan-meta">${escapeHtml(plan.durationLabel)} · AI ${Number(plan.aiCredits) || 0}회 포함</span>
+          </button>
+        `;
+      })
+      .join("");
+  }
+  if (elements.entitlementBuyButton && selected) {
+    const label = elements.entitlementBuyButton.querySelector("span");
+    const buyText = `${selected.name} ${formatKrw(selected.price)} 구매하기`;
+    if (label) {
+      label.textContent = buyText;
+    } else {
+      elements.entitlementBuyButton.textContent = buyText;
+    }
+  }
+};
+
+const handleEntitlementBuyClick = () => {
+  const config = getPricingConfig();
+  const plan = getSelectedPricingPlan();
+  if (!plan) return;
+  const checkoutUrl = String(plan.checkoutUrl || config.fallbackCheckoutUrl || "").trim();
+  trackEvent("checkout_click", {
+    plan_id: plan.id,
+    price: Number(plan.price) || 0,
+    has_checkout_url: checkoutUrl ? 1 : 0,
+    signed_in: state.auth.user ? 1 : 0,
+  });
+
+  if (checkoutUrl) {
+    window.open(checkoutUrl, "_blank", "noopener,noreferrer");
+    if (elements.couponRedeemDetails) {
+      elements.couponRedeemDetails.open = true;
+    }
+    setCouponStatus("결제 완료 후 받은 쿠폰 코드를 아래에 입력하면 즉시 활성화됩니다.", "muted");
+    return;
+  }
+
+  if (elements.entitlementNotifyBox) {
+    elements.entitlementNotifyBox.hidden = false;
+  }
+  if (elements.entitlementNotifyStatus) {
+    elements.entitlementNotifyStatus.textContent = "";
+  }
+  if (elements.entitlementNotifyEmail) {
+    if (!elements.entitlementNotifyEmail.value && state.auth.user?.email) {
+      elements.entitlementNotifyEmail.value = state.auth.user.email;
+    }
+    window.setTimeout(() => elements.entitlementNotifyEmail.focus(), 0);
+  }
+};
+
+const submitEntitlementNotify = async (event) => {
+  event.preventDefault();
+  if (state.entitlement.notifySubmitting) return;
+  const plan = getSelectedPricingPlan();
+  const email = String(elements.entitlementNotifyEmail?.value || "").trim();
+  if (!EMAIL_PATTERN.test(email)) {
+    if (elements.entitlementNotifyStatus) {
+      elements.entitlementNotifyStatus.textContent = "안내받을 이메일을 정확히 입력해주세요.";
+      elements.entitlementNotifyStatus.dataset.tone = "warning";
+    }
+    return;
+  }
+  const payload = {
+    email,
+    role: plan?.id || "pass-30",
+    roleLabel: plan?.name || "30일 패스",
+    source: "pricing_modal",
+    path: window.location.pathname,
+    client: {
+      userAgent: navigator.userAgent,
+      language: navigator.language,
+      submittedAt: new Date().toISOString(),
+    },
+  };
+  state.entitlement.notifySubmitting = true;
+  if (elements.entitlementNotifyStatus) {
+    elements.entitlementNotifyStatus.textContent = "신청을 접수하는 중입니다...";
+    elements.entitlementNotifyStatus.dataset.tone = "muted";
+  }
+  try {
+    await postWaitlistPayload(payload);
+    if (elements.entitlementNotifyStatus) {
+      elements.entitlementNotifyStatus.textContent = `${payload.roleLabel} 얼리버드 구매 링크 오픈 알림이 등록되었습니다.`;
+      elements.entitlementNotifyStatus.dataset.tone = "success";
+    }
+    trackEvent("pricing_waitlist_submit", { plan_id: payload.role, queued: 0 });
+  } catch (error) {
+    queueWaitlistPayload(payload);
+    if (elements.entitlementNotifyStatus) {
+      elements.entitlementNotifyStatus.textContent = "임시 저장했습니다. 다음 접속 시 자동으로 다시 전송됩니다.";
+      elements.entitlementNotifyStatus.dataset.tone = "warning";
+    }
+    trackEvent("pricing_waitlist_submit", { plan_id: payload.role, queued: 1 });
+  } finally {
+    state.entitlement.notifySubmitting = false;
+  }
+};
+
+const showEntitlementModal = (reason = "", options = {}) => {
   if (!elements.entitlementModal) return;
   if (elements.entitlementReason) {
     elements.entitlementReason.textContent = reason || "";
     elements.entitlementReason.hidden = !reason;
   }
+  if (elements.entitlementNotifyBox) {
+    elements.entitlementNotifyBox.hidden = true;
+  }
+  if (elements.entitlementNotifyStatus) {
+    elements.entitlementNotifyStatus.textContent = "";
+  }
+  if (elements.couponRedeemDetails) {
+    elements.couponRedeemDetails.open = Boolean(options.openCoupon);
+  }
   setCouponStatus("");
   renderEntitlementUi();
+  renderPricingPlans();
   elements.entitlementModal.classList.add("open");
   elements.entitlementModal.setAttribute("aria-hidden", "false");
   renderIcons();
-  if (state.auth.user && elements.couponCodeInput) {
+  if (options.openCoupon && state.auth.user && elements.couponCodeInput) {
     window.setTimeout(() => elements.couponCodeInput.focus(), 0);
   }
   trackEvent("paywall_modal_open", { reason: reason ? reason.slice(0, 80) : "manual", signed_in: state.auth.user ? 1 : 0 });
@@ -2070,7 +2254,7 @@ const renderPremiumLockCard = ({ title, description, reason }) => `
       <p>${escapeHtml(description)}</p>
     </div>
     <button class="black-button" type="button" data-open-entitlement-modal="${escapeHtml(reason || title)}">
-      이용권 · 쿠폰으로 열기
+      패스 이용권 보기 · 14,900원~
     </button>
   </div>
 `;
@@ -8094,7 +8278,7 @@ const bindInterviewControls = () => {
   });
   elements.accountMenuEntitlementButton?.addEventListener("click", () => {
     hideAccountMenu();
-    showEntitlementModal();
+    showEntitlementModal("", { openCoupon: true });
   });
   elements.accountMenuLogoutButton.addEventListener("click", signOut);
   elements.mobileMenuButton.addEventListener("click", openMobileMenu);
@@ -8107,7 +8291,7 @@ const bindInterviewControls = () => {
   });
   elements.mobileMenuEntitlementButton?.addEventListener("click", () => {
     closeMobileMenu();
-    showEntitlementModal();
+    showEntitlementModal("", { openCoupon: true });
   });
   elements.mobileMenuHelpButton.addEventListener("click", () => {
     closeMobileMenu();
@@ -8136,6 +8320,14 @@ const bindInterviewControls = () => {
   });
   elements.closeAuthButton.addEventListener("click", hideAuthModal);
   elements.closeEntitlementButton?.addEventListener("click", hideEntitlementModal);
+  elements.entitlementPlanGrid?.addEventListener("click", (event) => {
+    const card = event.target.closest("[data-select-plan]");
+    if (!card) return;
+    state.entitlement.selectedPlanId = card.dataset.selectPlan;
+    renderPricingPlans();
+  });
+  elements.entitlementBuyButton?.addEventListener("click", handleEntitlementBuyClick);
+  elements.entitlementNotifyForm?.addEventListener("submit", submitEntitlementNotify);
   elements.couponRedeemForm?.addEventListener("submit", redeemCoupon);
   elements.entitlementLoginButton?.addEventListener("click", () => {
     hideEntitlementModal();

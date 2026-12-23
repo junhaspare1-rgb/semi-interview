@@ -62,3 +62,21 @@ python -B scripts\build_seo_pages.py
 
 - `build_question_bundles.py`: 무료(~35%)·유료 공개 JS 번들과 서버 전용 프리미엄 답안 파일(`functions/_data/premium-answers.js`) 생성
 - `build_seo_pages.py`: 13개 SEO 가이드 HTML, `sitemap.xml`, `rss.xml` 재생성
+
+---
+
+## 6. 결제 링크(크몽·스마트스토어·오픈채팅) 연결 방법
+
+[data/pricing-config.js](../data/pricing-config.js) 파일에서 각 상품의 `checkoutUrl` 한 줄에 판매 링크만 붙여넣고 배포하면 `[구매하기]` 버튼이 즉시 해당 결제 페이지로 연결됩니다.
+
+```js
+{
+  id: "pass-30",
+  name: "30일 패스",
+  ...
+  checkoutUrl: "https://kmong.com/gig/여기에-상품주소",
+}
+```
+
+- `checkoutUrl`이 비어 있으면 버튼 클릭 시 **얼리버드 구매 알림 이메일 접수 폼**이 자동으로 펼쳐집니다. *(기존 `/api/waitlist` 저장소 활용)*
+- 구매 완료 후 쿠폰 코드를 전달하면 사용자가 하단 `이미 쿠폰 코드가 있으신가요?`를 열어 바로 등록할 수 있습니다.

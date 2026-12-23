@@ -10800,3 +10800,219 @@ body.my-questions-active .site-footer {
 .my-interview-existing-item.locked strong {
   color: #475569;
 }
+
+/* ==========================================================================
+   Pricing Cards, Buy CTA, Early-Bird Notify & Collapsible Coupon Box
+   ========================================================================== */
+.entitlement-dialog {
+  width: min(560px, calc(100vw - 28px));
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+}
+
+.entitlement-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.entitlement-plan-card {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  padding: 14px 15px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0f172a;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.entitlement-plan-card:hover {
+  border-color: #93c5fd;
+}
+
+.entitlement-plan-card.active {
+  border-color: var(--blue);
+  background: #f5f9ff;
+  box-shadow: 0 0 0 1px var(--blue), 0 8px 20px rgba(37, 99, 235, 0.1);
+}
+
+.plan-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.plan-name {
+  font-size: 14px;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.plan-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.plan-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.plan-discount {
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 950;
+  color: #dc2626;
+}
+
+.plan-price-row strong {
+  font-size: 20px;
+  font-weight: 950;
+  color: #0f172a;
+}
+
+.plan-price-row del {
+  font-size: 12px;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.plan-meta {
+  font-size: 12px;
+  color: #475569;
+  font-weight: 600;
+}
+
+.entitlement-buy-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 48px;
+  font-size: 15px;
+  font-weight: 900;
+  background: var(--blue);
+}
+
+.entitlement-buy-button:hover {
+  background: var(--blue-dark);
+}
+
+.entitlement-buy-button svg {
+  width: 17px;
+  height: 17px;
+}
+
+.entitlement-trust-note {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.entitlement-notify-box {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  background: #f8fbff;
+  display: grid;
+  gap: 8px;
+}
+
+.entitlement-notify-box strong {
+  font-size: 13px;
+  color: #1e3a8a;
+}
+
+.entitlement-notify-form {
+  display: flex;
+  gap: 8px;
+}
+
+.entitlement-notify-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.entitlement-notify-form .black-button {
+  flex: 0 0 auto;
+  height: 42px;
+  padding: 0 16px;
+}
+
+.entitlement-notify-status {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.entitlement-notify-status[data-tone="success"] {
+  color: #047857;
+}
+
+.entitlement-notify-status[data-tone="warning"] {
+  color: #b45309;
+}
+
+.coupon-details {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.coupon-details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 800;
+  color: #334155;
+  list-style: none;
+  text-align: center;
+}
+
+.coupon-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.coupon-details summary:hover {
+  color: var(--blue-dark);
+}
+
+.coupon-details[open] summary {
+  margin-bottom: 10px;
+}
+
+.coupon-details .coupon-redeem-form {
+  border-top: none;
+  padding-top: 0;
+}
+
+@media (max-width: 640px) {
+  .entitlement-plan-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .entitlement-notify-form {
+    flex-direction: column;
+  }
+}

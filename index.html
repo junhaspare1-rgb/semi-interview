@@ -34,7 +34,7 @@
     <meta name="twitter:description" content="반도체 공정기술·P&T·소자·인성 면접 질문, MY 면접, 모의면접까지 한 번에 준비하세요." />
     <meta name="twitter:image" content="https://xn--e42b13ak0f.kr/og-image-20260505.png" />
     <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
-    <link rel="stylesheet" href="styles.css?v=20260519-monetization-v2" />
+    <link rel="stylesheet" href="styles.css?v=20260519-pricing-v1" />
     <script type="application/ld+json">
       {"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"반도체 면접 뿌수기","alternateName":"반면뿌","url":"https://xn--e42b13ak0f.kr/","inLanguage":"ko-KR"},{"@type":"Organization","name":"반도체 면접 뿌수기","alternateName":"반면뿌","url":"https://xn--e42b13ak0f.kr/","logo":"https://xn--e42b13ak0f.kr/favicon.png"},{"@type":"WebApplication","name":"반도체 면접 뿌수기 (반면뿌)","url":"https://xn--e42b13ak0f.kr/","applicationCategory":"EducationalApplication","operatingSystem":"Web","inLanguage":"ko-KR","description":"반도체 공정기술·양산기술, Package & Test, 소자, 인성 면접 질문과 모범 답안, MY 면접 세트, 모의면접 복기를 제공하는 웹 서비스입니다.","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}]}
     </script>
@@ -60,9 +60,10 @@
     <script src="data/personality-questions.js?v=20260519-monetization-v2" defer></script>
     <script src="data/semiconductor-element-questions.js?v=20260519-monetization-v2" defer></script>
     <script src="data/auth-config.js?v=20260502-auth" defer></script>
+    <script src="data/pricing-config.js?v=20260519-pricing-v1" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
-    <script src="app.js?v=20260519-monetization-v2" defer></script>
+    <script src="app.js?v=20260519-pricing-v1" defer></script>
   </head>
   <body>
     <header class="top-nav">
@@ -81,6 +82,7 @@
           </div>
         </div>
         <button type="button" data-view="home">모의 면접</button>
+        <button type="button" id="pricingNavButton" data-open-entitlement-modal="">이용권</button>
         <button type="button" data-view="contact">Contact</button>
       </nav>
 
@@ -1663,8 +1665,8 @@
       <section class="exit-dialog entitlement-dialog" role="dialog" aria-modal="true" aria-labelledby="entitlementTitle">
         <div class="help-dialog-head">
           <div>
-            <p class="module-label">반면뿌 패스</p>
-            <h2 id="entitlementTitle">이용권 · 쿠폰 등록</h2>
+            <p class="module-label" id="entitlementEyebrow">오픈 얼리버드 특가</p>
+            <h2 id="entitlementTitle">반면뿌 패스 이용권</h2>
           </div>
           <button class="icon-close" id="closeEntitlementButton" type="button" aria-label="이용권 창 닫기">
             <i data-lucide="x"></i>
@@ -1685,6 +1687,8 @@
           </div>
         </div>
 
+        <div class="entitlement-plan-grid" id="entitlementPlanGrid" role="radiogroup" aria-label="이용권 선택"></div>
+
         <ul class="entitlement-benefits">
           <li><i data-lucide="check-circle-2"></i><span>전 직무 449개 전체 질문 · 40초 모범 답안 무제한 열람</span></li>
           <li><i data-lucide="check-circle-2"></i><span>2분 심화 스크립트 &amp; 인성 권장·피해야할 답변 전체 공개</span></li>
@@ -1692,21 +1696,39 @@
           <li><i data-lucide="check-circle-2"></i><span>AI 모의면접 크레딧 포함 (오픈 시 즉시 사용 가능)</span></li>
         </ul>
 
-        <form class="coupon-redeem-form" id="couponRedeemForm">
-          <label for="couponCodeInput">이용권 쿠폰 코드</label>
-          <div class="coupon-redeem-row">
-            <input id="couponCodeInput" type="text" maxlength="40" placeholder="예: PASS30-XXXX-XXXX" autocomplete="off" spellcheck="false" />
-            <button class="black-button" id="couponRedeemButton" type="submit">등록하기</button>
-          </div>
-          <p class="coupon-redeem-status" id="couponRedeemStatus" aria-live="polite"></p>
-        </form>
+        <button class="black-button entitlement-buy-button" id="entitlementBuyButton" type="button">
+          <span>30일 패스 14,900원 구매하기</span>
+          <i data-lucide="arrow-right"></i>
+        </button>
+        <p class="entitlement-trust-note">1회 결제 · 자동결제 없음 · 쿠폰 입력 즉시 해금</p>
 
-        <div class="entitlement-guest-actions" id="entitlementGuestActions" hidden>
-          <button class="black-button" id="entitlementLoginButton" type="button">로그인하고 쿠폰 등록하기</button>
+        <div class="entitlement-notify-box" id="entitlementNotifyBox" hidden>
+          <strong>결제 페이지 오픈 직후 얼리버드 링크를 먼저 보내드릴게요.</strong>
+          <form class="entitlement-notify-form" id="entitlementNotifyForm">
+            <input id="entitlementNotifyEmail" type="email" maxlength="254" placeholder="안내받을 이메일 입력" autocomplete="email" />
+            <button class="black-button" type="submit">알림 신청</button>
+          </form>
+          <p class="entitlement-notify-status" id="entitlementNotifyStatus" aria-live="polite"></p>
         </div>
 
+        <details class="coupon-details" id="couponRedeemDetails">
+          <summary>이미 쿠폰 코드가 있으신가요? 등록하기</summary>
+          <form class="coupon-redeem-form" id="couponRedeemForm">
+            <label for="couponCodeInput">이용권 쿠폰 코드</label>
+            <div class="coupon-redeem-row">
+              <input id="couponCodeInput" type="text" maxlength="40" placeholder="예: PASS30-XXXX-XXXX" autocomplete="off" spellcheck="false" />
+              <button class="black-button" id="couponRedeemButton" type="submit">등록하기</button>
+            </div>
+            <p class="coupon-redeem-status" id="couponRedeemStatus" aria-live="polite"></p>
+          </form>
+
+          <div class="entitlement-guest-actions" id="entitlementGuestActions" hidden>
+            <button class="black-button" id="entitlementLoginButton" type="button">로그인하고 쿠폰 등록하기</button>
+          </div>
+        </details>
+
         <p class="entitlement-help-note">
-          쿠폰 구매·제휴 문의는 <a href="/contact">Contact</a> 페이지로 연락해 주세요.
+          결제·단체 구매·제휴 문의는 <a href="/contact">Contact</a> 페이지로 연락해 주세요.
         </p>
       </section>
     </div>
