@@ -2309,6 +2309,8 @@ const redeemCoupon = async (event) => {
   }
 };
 
+const LOCK_ICON_BADGE_HTML = `<span class="bank-lock-icon" title="패스 전용 문항" aria-label="패스 전용 문항"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>`;
+
 const renderPremiumLockCard = ({ title, description, reason }) => `
   <div class="premium-lock-card">
     <div class="premium-lock-copy">
@@ -3994,7 +3996,7 @@ const renderQuestionBankList = () => {
         ? question.keywords.slice(0, 5).map((keyword) => `<span>${escapeHtml(keyword)}</span>`).join("")
         : "<span>키워드 준비중</span>";
       const isLockedQuestion = !canViewQuestionShortAnswer(question);
-      const lockBadge = isLockedQuestion ? '<span class="bank-lock-badge">패스</span>' : "";
+      const lockBadge = isLockedQuestion ? LOCK_ICON_BADGE_HTML : "";
       const lockedCardClass = isLockedQuestion ? "locked-question-card" : "";
       const questionHeadingHtml = isLockedQuestion
         ? `<h2 class="bank-question-locked"><span>${escapeHtml(question.text)}</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 모범 답안을 확인하세요</span></h2>`
@@ -6308,7 +6310,7 @@ const renderMyInterviewExistingList = () => {
                 <span>${escapeHtml(questionBankRoleById(questionRoleId(question)).shortLabel)}</span>
                 ${difficultyBadge}
                 ${myInterviewCategoryBadge(question)}
-                ${isLocked ? '<span class="bank-lock-badge">패스</span>' : ""}
+                ${isLocked ? LOCK_ICON_BADGE_HTML : ""}
                 ${isAdded ? "<span>추가됨</span>" : ""}
               </div>
               <strong>${titleHtml}</strong>

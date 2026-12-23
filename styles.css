@@ -10606,6 +10606,25 @@ body.my-questions-active .site-footer {
   line-height: 1.2;
 }
 
+.bank-lock-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #c7d2fe;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.bank-lock-icon svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
 .seo-answer-locked {
   border-style: dashed;
   border-color: #bfdbfe;
