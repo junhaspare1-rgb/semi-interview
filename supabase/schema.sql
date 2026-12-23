@@ -264,3 +264,191 @@ create trigger questions_set_updated_at
 grant select, insert, update, delete on public.question_roles to service_role;
 grant select, insert, update, delete on public.question_categories to service_role;
 grant select, insert, update, delete on public.questions to service_role;
+
+-- ============================================================================
+-- Monetization: User Entitlements & Coupons
+-- ============================================================================
+
+create table if not exists public.user_entitlements (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  plan text not null default 'free' check (plan in ('free', 'pass')),
+  pass_expires_at timestamptz,
+  ai_credits integer not null default 2 check (ai_credits >= 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.user_entitlements enable row level security;
+
+drop policy if exists "user_entitlements_select_own" on public.user_entitlements;
+create policy "user_entitlements_select_own"
+  on public.user_entitlements
+  for select
+  using (auth.uid() = user_id);
+
+drop trigger if exists user_entitlements_set_updated_at on public.user_entitlements;
+create trigger user_entitlements_set_updated_at
+  before update on public.user_entitlements
+  for each row
+  execute function public.set_updated_at();
+
+grant select on public.user_entitlements to authenticated;
+grant select, insert, update, delete on public.user_entitlements to service_role;
+
+create table if not exists public.coupons (
+  code text primary key,
+  label text not null default '',
+  pass_days integer not null default 30 check (pass_days >= 0),
+  ai_credits integer not null default 0 check (ai_credits >= 0),
+  max_uses integer not null default 1 check (max_uses >= 1),
+  used_count integer not null default 0 check (used_count >= 0),
+  active boolean not null default true,
+  expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.coupons enable row level security;
+
+drop trigger if exists coupons_set_updated_at on public.coupons;
+create trigger coupons_set_updated_at
+  before update on public.coupons
+  for each row
+  execute function public.set_updated_at();
+
+grant select, insert, update, delete on public.coupons to service_role;
+
+create table if not exists public.coupon_redemptions (
+  id uuid primary key default gen_random_uuid(),
+  coupon_code text not null references public.coupons(code) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  pass_days_granted integer not null default 0,
+  ai_credits_granted integer not null default 0,
+  redeemed_at timestamptz not null default now(),
+  unique (coupon_code, user_id)
+);
+
+create index if not exists coupon_redemptions_user_idx
+  on public.coupon_redemptions (user_id, redeemed_at desc);
+
+alter table public.coupon_redemptions enable row level security;
+
+drop policy if exists "coupon_redemptions_select_own" on public.coupon_redemptions;
+create policy "coupon_redemptions_select_own"
+  on public.coupon_redemptions
+  for select
+  using (auth.uid() = user_id);
+
+grant select on public.coupon_redemptions to authenticated;
+grant select, insert, update, delete on public.coupon_redemptions to service_role;
+
+create or replace function public.redeem_coupon_for_user(
+  p_user_id uuid,
+  p_code text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_code text := upper(regexp_replace(coalesce(p_code, ''), '\s+', '', 'g'));
+  v_coupon public.coupons%rowtype;
+  v_entitlement public.user_entitlements%rowtype;
+  v_base_expiry timestamptz;
+  v_new_expiry timestamptz;
+  v_new_plan text;
+  v_new_credits integer;
+begin
+  if p_user_id is null then
+    return jsonb_build_object('ok', false, 'message', '로그인이 필요합니다.');
+  end if;
+
+  if v_code = '' then
+    return jsonb_build_object('ok', false, 'message', '쿠폰 코드를 입력해주세요.');
+  end if;
+
+  select * into v_coupon
+  from public.coupons
+  where code = v_code
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'message', '존재하지 않는 쿠폰 코드입니다.');
+  end if;
+
+  if not v_coupon.active then
+    return jsonb_build_object('ok', false, 'message', '비활성화된 쿠폰입니다.');
+  end if;
+
+  if v_coupon.expires_at is not null and v_coupon.expires_at <= now() then
+    return jsonb_build_object('ok', false, 'message', '유효기간이 만료된 쿠폰입니다.');
+  end if;
+
+  if v_coupon.used_count >= v_coupon.max_uses then
+    return jsonb_build_object('ok', false, 'message', '이미 사용이 완료된 쿠폰입니다.');
+  end if;
+
+  if exists (
+    select 1
+    from public.coupon_redemptions
+    where coupon_code = v_code and user_id = p_user_id
+  ) then
+    return jsonb_build_object('ok', false, 'message', '이미 등록한 쿠폰입니다.');
+  end if;
+
+  insert into public.user_entitlements (user_id, plan, pass_expires_at, ai_credits)
+  values (p_user_id, 'free', null, 2)
+  on conflict (user_id) do nothing;
+
+  select * into v_entitlement
+  from public.user_entitlements
+  where user_id = p_user_id
+  for update;
+
+  if v_coupon.pass_days > 0 then
+    v_base_expiry := greatest(coalesce(v_entitlement.pass_expires_at, now()), now());
+    v_new_expiry := v_base_expiry + make_interval(days => v_coupon.pass_days);
+    v_new_plan := 'pass';
+  else
+    v_new_expiry := v_entitlement.pass_expires_at;
+    v_new_plan := case
+      when v_entitlement.plan = 'pass' and coalesce(v_entitlement.pass_expires_at, now()) > now() then 'pass'
+      else 'free'
+    end;
+  end if;
+
+  v_new_credits := coalesce(v_entitlement.ai_credits, 0) + coalesce(v_coupon.ai_credits, 0);
+
+  update public.user_entitlements
+  set
+    plan = v_new_plan,
+    pass_expires_at = v_new_expiry,
+    ai_credits = v_new_credits,
+    updated_at = now()
+  where user_id = p_user_id;
+
+  update public.coupons
+  set
+    used_count = used_count + 1,
+    updated_at = now()
+  where code = v_code;
+
+  insert into public.coupon_redemptions (coupon_code, user_id, pass_days_granted, ai_credits_granted)
+  values (v_code, p_user_id, v_coupon.pass_days, v_coupon.ai_credits);
+
+  return jsonb_build_object(
+    'ok', true,
+    'label', v_coupon.label,
+    'pass_days_granted', v_coupon.pass_days,
+    'ai_credits_granted', v_coupon.ai_credits,
+    'plan', v_new_plan,
+    'pass_expires_at', v_new_expiry,
+    'ai_credits', v_new_credits,
+    'message', '쿠폰이 등록되었습니다. 전체 질문과 혜택이 활성화됩니다.'
+  );
+end;
+$$;
+
+revoke all on function public.redeem_coupon_for_user(uuid, text) from public, anon, authenticated;
+grant execute on function public.redeem_coupon_for_user(uuid, text) to service_role;

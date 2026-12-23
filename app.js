@@ -34,6 +34,9 @@ const buildQuestionBank = (sourceQuestions, { roleId, jobRole, mainCategories = 
 
       estimatedAnswerMinutes: Number(question.estimatedAnswerMinutes || question["예상 답변 시간(분)"]) || null,
       active: question.active !== false,
+      isFree: question.isFree !== false,
+      questionMasked: Boolean(question.questionMasked),
+      hasFullAnswer: Boolean(question.hasFullAnswer || question.answer),
     }))
     .filter((question) => question.active && question.difficulty !== "지엽" && question.text)
     .map((question, index) => ({ ...question, originalIndex: index }));
@@ -57,6 +60,19 @@ const questionBanksByRole = {
     jobRole: "인성 면접",
   }),
 };
+const initialFreeAnswersByKey = new Map();
+Object.values(questionBanksByRole).flat().forEach((question) => {
+  const role = question.roleId || "process";
+  initialFreeAnswersByKey.set(`${role}:${question.id}`, {
+    text: question.text || "",
+    keywords: Array.isArray(question.keywords) ? [...question.keywords] : [],
+    questionMasked: Boolean(question.questionMasked),
+    answer: question.answer || "",
+    shortAnswer: question.shortAnswer || "",
+    recommendedAnswer: question.recommendedAnswer || "",
+    avoidAnswer: question.avoidAnswer || "",
+  });
+});
 const questionBank = questionBanksByRole.process;
 const questions = questionBank;
 const state = {
@@ -105,6 +121,17 @@ const state = {
     lastSyncError: "",
     session: null,
     user: null,
+  },
+  entitlement: {
+    loaded: false,
+    configured: true,
+    isPremium: false,
+    plan: "free",
+    passExpiresAt: null,
+    aiCredits: 0,
+    premiumUnlocked: false,
+    loading: false,
+    redeeming: false,
   },
   pendingView: "home",
   pendingPracticeIndex: null,
@@ -242,6 +269,8 @@ const AI_INTERVIEW_CONFIG = {
   answerSeconds: 120,
 };
 const MAX_AI_AUDIO_BYTES = 25 * 1024 * 1024;
+const FREE_MY_INTERVIEW_MAX_SETS = 1;
+const FREE_MY_INTERVIEW_MAX_ITEMS = 10;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const QUESTION_BANK_DIFFICULTIES = ["입문", "실전", "심화"];
@@ -412,6 +441,18 @@ const cacheElements = () => {
     "feedbackModal",
     "helpModal",
     "legalModal",
+    "entitlementModal",
+    "closeEntitlementButton",
+    "entitlementReason",
+    "entitlementPlanBadge",
+    "entitlementExpiryText",
+    "entitlementCreditsText",
+    "couponRedeemForm",
+    "couponCodeInput",
+    "couponRedeemButton",
+    "couponRedeemStatus",
+    "entitlementGuestActions",
+    "entitlementLoginButton",
     "helpButton",
     "authButton",
     "authButtonLabel",
@@ -419,12 +460,15 @@ const cacheElements = () => {
     "mobilePersonalityQuestionsMenuButton",
     "accountMenu",
     "accountMenuEmail",
+    "accountMenuPlan",
+    "accountMenuEntitlementButton",
     "accountMenuLogoutButton",
     "mobileMenuButton",
     "mobileMenuBackdrop",
     "mobileMenuDrawer",
     "mobileMenuCloseButton",
     "mobileMenuEmail",
+    "mobileMenuEntitlementButton",
     "mobileMenuHelpButton",
     "mobileMenuAuthButton",
     "mobileMenuLogoutButton",
@@ -893,7 +937,19 @@ const mainQuestionTarget = (count, mainAvailable, otherAvailable) => {
 
 const buildQuestionSet = (count, roleId = state.config.role || selectedTargetRole()) => {
   const difficulty = state.config.rigor;
-  const pool = questionsForDifficulty(difficulty, roleId);
+  const fullPool = questionsForDifficulty(difficulty, roleId);
+  let pool = fullPool;
+  if (!isPremiumUser()) {
+    const roleFreePool = fullPool.filter((question) => isQuestionFree(question));
+    if (roleFreePool.length >= count) {
+      pool = roleFreePool;
+    } else {
+      const otherFreePool = questionBankQuestionsForRole(roleId).filter(
+        (question) => isQuestionFree(question) && question.difficulty !== difficulty,
+      );
+      pool = [...roleFreePool, ...otherFreePool];
+    }
+  }
   const targetCount = Math.min(count, pool.length);
   const mainPool = shuffleQuestions(pool.filter((question) => question.group === "main"));
   const otherPool = shuffleQuestions(pool.filter((question) => question.group !== "main"));
@@ -1764,6 +1820,261 @@ const loadAuthConfig = async () => {
 
 const authClientFactory = () => window.supabase?.createClient;
 
+const isPremiumUser = () => Boolean(state.entitlement.isPremium && state.entitlement.premiumUnlocked);
+
+const isQuestionFree = (question) => {
+  if (!question) return true;
+  if (question.questionType === "custom" || question.source === "custom" || question.isFollowUp || question.answerOverridden) {
+    return true;
+  }
+  return question.isFree !== false;
+};
+
+const canViewQuestionShortAnswer = (question) => isPremiumUser() || isQuestionFree(question);
+
+const canViewQuestionFullAnswer = (question) => {
+  if (!question) return true;
+  if (question.questionType === "custom" || question.source === "custom" || question.isFollowUp || question.answerOverridden) {
+    return true;
+  }
+  return isPremiumUser();
+};
+
+const formatEntitlementDate = (isoString) => {
+  if (!isoString) return "";
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" });
+};
+
+const applyPremiumAnswersToBanks = (answersMap) => {
+  if (!answersMap || typeof answersMap !== "object") return;
+  Object.values(questionBanksByRole).flat().forEach((question) => {
+    const key = `${question.roleId || "process"}:${question.id}`;
+    const entry = answersMap[key];
+    if (!entry) return;
+    if (typeof entry.question === "string" && entry.question) {
+      question.text = entry.question;
+      question.questionMasked = false;
+    }
+    if (Array.isArray(entry.keywords)) {
+      question.keywords = [...entry.keywords];
+    }
+    if (typeof entry.answer === "string" && entry.answer) {
+      question.answer = entry.answer;
+    }
+    if (typeof entry.shortAnswer === "string" && entry.shortAnswer) {
+      question.shortAnswer = entry.shortAnswer;
+    }
+    if (typeof entry.recommendedAnswer === "string" && entry.recommendedAnswer) {
+      question.recommendedAnswer = entry.recommendedAnswer;
+    }
+    if (typeof entry.avoidAnswer === "string" && entry.avoidAnswer) {
+      question.avoidAnswer = entry.avoidAnswer;
+    }
+  });
+  state.entitlement.premiumUnlocked = true;
+};
+
+const restoreFreeAnswersInBanks = () => {
+  Object.values(questionBanksByRole).flat().forEach((question) => {
+    const key = `${question.roleId || "process"}:${question.id}`;
+    const snapshot = initialFreeAnswersByKey.get(key);
+    if (!snapshot) return;
+    question.text = snapshot.text;
+    question.keywords = [...snapshot.keywords];
+    question.questionMasked = snapshot.questionMasked;
+    question.answer = snapshot.answer;
+    question.shortAnswer = snapshot.shortAnswer;
+    question.recommendedAnswer = snapshot.recommendedAnswer;
+    question.avoidAnswer = snapshot.avoidAnswer;
+  });
+};
+
+const resetEntitlementState = () => {
+  restoreFreeAnswersInBanks();
+  state.entitlement.loaded = false;
+  state.entitlement.configured = true;
+  state.entitlement.isPremium = false;
+  state.entitlement.plan = "free";
+  state.entitlement.passExpiresAt = null;
+  state.entitlement.aiCredits = 0;
+  state.entitlement.premiumUnlocked = false;
+  state.entitlement.loading = false;
+  renderEntitlementUi();
+  renderActiveAnswerScriptView();
+};
+
+const renderEntitlementUi = () => {
+  const signedIn = Boolean(state.auth.user);
+  const isPass = Boolean(state.entitlement.isPremium);
+  const expiryText = formatEntitlementDate(state.entitlement.passExpiresAt);
+  const planShortLabel = isPass ? (expiryText ? `패스 · ${expiryText}까지` : "패스 이용 중") : "무료 회원";
+  if (elements.accountMenuPlan) {
+    elements.accountMenuPlan.textContent = planShortLabel;
+    elements.accountMenuPlan.classList.toggle("pass", isPass);
+  }
+  if (elements.entitlementPlanBadge) {
+    elements.entitlementPlanBadge.textContent = isPass ? "반면뿌 패스 이용 중" : "무료 회원";
+    elements.entitlementPlanBadge.classList.toggle("pass", isPass);
+  }
+  if (elements.entitlementExpiryText) {
+    elements.entitlementExpiryText.textContent = isPass
+      ? (expiryText ? `${expiryText}까지 모든 질문과 2분 심화 답안, PDF 내보내기를 이용할 수 있습니다.` : "모든 프리미엄 혜택을 이용할 수 있습니다.")
+      : "쿠폰 코드를 등록하면 전체 질문·2분 심화 스크립트·PDF 내보내기가 즉시 열립니다.";
+  }
+  if (elements.entitlementCreditsText) {
+    elements.entitlementCreditsText.textContent = `${Number(state.entitlement.aiCredits) || 0}회`;
+  }
+  if (elements.couponRedeemForm) {
+    elements.couponRedeemForm.hidden = !signedIn;
+  }
+  if (elements.entitlementGuestActions) {
+    elements.entitlementGuestActions.hidden = signedIn;
+  }
+};
+
+const setCouponStatus = (message = "", tone = "muted") => {
+  if (!elements.couponRedeemStatus) return;
+  elements.couponRedeemStatus.textContent = message;
+  elements.couponRedeemStatus.dataset.tone = tone;
+};
+
+const showEntitlementModal = (reason = "") => {
+  if (!elements.entitlementModal) return;
+  if (elements.entitlementReason) {
+    elements.entitlementReason.textContent = reason || "";
+    elements.entitlementReason.hidden = !reason;
+  }
+  setCouponStatus("");
+  renderEntitlementUi();
+  elements.entitlementModal.classList.add("open");
+  elements.entitlementModal.setAttribute("aria-hidden", "false");
+  renderIcons();
+  if (state.auth.user && elements.couponCodeInput) {
+    window.setTimeout(() => elements.couponCodeInput.focus(), 0);
+  }
+  trackEvent("paywall_modal_open", { reason: reason ? reason.slice(0, 80) : "manual", signed_in: state.auth.user ? 1 : 0 });
+};
+
+const hideEntitlementModal = () => {
+  if (!elements.entitlementModal) return;
+  elements.entitlementModal.classList.remove("open");
+  elements.entitlementModal.setAttribute("aria-hidden", "true");
+};
+
+const fetchEntitlementAndUnlock = async ({ force = false } = {}) => {
+  const token = state.auth.session?.access_token;
+  if (!state.auth.user || !token) return;
+  if (state.entitlement.loading) return;
+  if (state.entitlement.loaded && !force) return;
+  state.entitlement.loading = true;
+  try {
+    const response = await fetch("/api/entitlements", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) {
+      state.entitlement.loaded = true;
+      return;
+    }
+    const data = await response.json().catch(() => null);
+    if (!data?.ok) {
+      state.entitlement.loaded = true;
+      return;
+    }
+    state.entitlement.configured = data.configured !== false;
+    state.entitlement.isPremium = Boolean(data.isPremium);
+    state.entitlement.plan = data.plan || "free";
+    state.entitlement.passExpiresAt = data.passExpiresAt || null;
+    state.entitlement.aiCredits = Number(data.aiCredits) || 0;
+    state.entitlement.loaded = true;
+
+    if (state.entitlement.isPremium) {
+      const premiumRes = await fetch("/api/premium-questions", {
+        method: "GET",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (premiumRes.ok) {
+        const premiumData = await premiumRes.json().catch(() => null);
+        if (premiumData?.ok && premiumData.answers) {
+          applyPremiumAnswersToBanks(premiumData.answers);
+        }
+      }
+    } else {
+      restoreFreeAnswersInBanks();
+      state.entitlement.premiumUnlocked = false;
+    }
+
+    renderEntitlementUi();
+    renderActiveAnswerScriptView();
+  } catch (error) {
+    console.warn("Entitlement fetch failed:", error);
+  } finally {
+    state.entitlement.loading = false;
+  }
+};
+
+const redeemCoupon = async (event) => {
+  event.preventDefault();
+  if (state.entitlement.redeeming) return;
+  if (!state.auth.user || !state.auth.session?.access_token) {
+    hideEntitlementModal();
+    showAuthModal();
+    setAuthStatus("쿠폰을 등록하려면 먼저 로그인해주세요.", "warning");
+    return;
+  }
+  const code = String(elements.couponCodeInput?.value || "").replace(/\s+/g, "").toUpperCase();
+  if (!code) {
+    setCouponStatus("쿠폰 코드를 입력해주세요.", "warning");
+    elements.couponCodeInput?.focus();
+    return;
+  }
+  state.entitlement.redeeming = true;
+  if (elements.couponRedeemButton) elements.couponRedeemButton.disabled = true;
+  setCouponStatus("쿠폰을 확인하는 중입니다...", "muted");
+  try {
+    const response = await fetch("/api/redeem-coupon", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${state.auth.session.access_token}`,
+      },
+      body: JSON.stringify({ code }),
+    });
+    const data = await response.json().catch(() => ({ ok: false, message: "응답을 처리할 수 없습니다." }));
+    if (!response.ok || !data?.ok) {
+      setCouponStatus(data?.message || "쿠폰 등록에 실패했습니다.", "warning");
+      return;
+    }
+    if (elements.couponCodeInput) elements.couponCodeInput.value = "";
+    await fetchEntitlementAndUnlock({ force: true });
+    setCouponStatus(data.message || "쿠폰이 등록되었습니다! 모든 혜택이 열렸습니다.", "success");
+    trackEvent("coupon_redeem_success", {
+      pass_days: Number(data.passDaysGranted) || 0,
+      ai_credits: Number(data.aiCreditsGranted) || 0,
+    });
+  } catch (error) {
+    setCouponStatus("네트워크 오류로 쿠폰 등록에 실패했습니다. 잠시 후 다시 시도해주세요.", "warning");
+  } finally {
+    state.entitlement.redeeming = false;
+    if (elements.couponRedeemButton) elements.couponRedeemButton.disabled = false;
+  }
+};
+
+const renderPremiumLockCard = ({ title, description, reason }) => `
+  <div class="premium-lock-card">
+    <div class="premium-lock-copy">
+      <span class="bank-lock-badge">패스 전용</span>
+      <strong>${escapeHtml(title)}</strong>
+      <p>${escapeHtml(description)}</p>
+    </div>
+    <button class="black-button" type="button" data-open-entitlement-modal="${escapeHtml(reason || title)}">
+      이용권 · 쿠폰으로 열기
+    </button>
+  </div>
+`;
+
 const applyAuthSession = (session) => {
   const previousUserId = state.auth.user?.id || "";
   state.auth.session = session || null;
@@ -1771,6 +2082,11 @@ const applyAuthSession = (session) => {
   const nextUserId = state.auth.user?.id || "";
   if (previousUserId !== nextUserId) {
     state.myInterview.remoteLoaded = false;
+    if (!nextUserId) {
+      resetEntitlementState();
+    } else {
+      state.entitlement.loaded = false;
+    }
     state.myInterview.syncPending = false;
     state.myInterview.syncInProgress = false;
     if (state.myInterview.syncTimerId) {
@@ -1895,6 +2211,7 @@ const initAuth = async () => {
       clearAuthCallbackFragments();
     }
     if (data?.session) {
+      fetchEntitlementAndUnlock({ force: true }).catch(() => {});
       syncAccountData({ silent: true }).catch((error) => {
         reportAuthSyncError("initial account sync", error);
       });
@@ -1903,6 +2220,7 @@ const initAuth = async () => {
       applyAuthSession(session);
       if (event === "SIGNED_IN") {
         setAuthStatus("로그인되었습니다.", "success");
+        fetchEntitlementAndUnlock({ force: true }).catch(() => {});
         syncAccountData().catch((error) => {
           reportAuthSyncError("sign in account sync", error);
           setAuthStatus("학습 진도 동기화에 실패했습니다. 잠시 후 다시 시도해주세요.", "warning");
@@ -2900,10 +3218,33 @@ const renderAnswerScriptToggle = () => `
   </div>
 `;
 
-const renderModelAnswerBlock = (question) =>
-  `${renderAnswerScriptToggle()}${renderModelAnswerHtml(modelAnswerForQuestion(question))}`;
+const renderModelAnswerBlock = (question) => {
+  if (!canViewQuestionShortAnswer(question)) {
+    return renderPremiumLockCard({
+      title: "이 질문의 모범 답안은 패스 이용권 전용입니다",
+      description: "질문과 핵심 키워드는 무료로 볼 수 있습니다. 패스 등록 시 전 직무 449문항과 40초·2분 모범 답안이 즉시 열립니다.",
+      reason: "전체 질문의 모범 답안은 반면뿌 패스 이용권으로 열람할 수 있습니다.",
+    });
+  }
+  if (state.answerScriptMode === "full" && !canViewQuestionFullAnswer(question)) {
+    return `${renderAnswerScriptToggle()}${renderPremiumLockCard({
+      title: "2분 심화 Script는 패스 전용입니다",
+      description: "40초 요약 스크립트는 무료로 제공됩니다. 실전 심화 답변과 전 직무 전체 질문은 패스 이용권으로 열람하세요.",
+      reason: "2분 심화 Script는 반면뿌 패스 이용권으로 열람할 수 있습니다.",
+    })}`;
+  }
+  return `${renderAnswerScriptToggle()}${renderModelAnswerHtml(modelAnswerForQuestion(question))}`;
+};
 
-const renderPersonalityAnswerBlock = (question) => `
+const renderPersonalityAnswerBlock = (question) => {
+  if (!canViewQuestionShortAnswer(question)) {
+    return renderPremiumLockCard({
+      title: "이 인성 질문의 답변 가이드는 패스 전용입니다",
+      description: "권장 답변과 피해야할 답변 가이드는 반면뿌 패스 이용권으로 전체 열람할 수 있습니다.",
+      reason: "인성 면접 전체 권장·피해야할 답변은 패스 이용권으로 열람할 수 있습니다.",
+    });
+  }
+  return `
   <div class="personality-answer-grid">
     <section class="personality-answer-card recommended">
       <h4 class="personality-answer-title">
@@ -2921,6 +3262,7 @@ const renderPersonalityAnswerBlock = (question) => `
     </section>
   </div>
 `;
+};
 
 const isCustomQuestion = (question) => question?.questionType === "custom" || question?.source === "custom";
 
@@ -3400,9 +3742,17 @@ const renderQuestionBankList = () => {
       const keywords = question.keywords?.length
         ? question.keywords.slice(0, 5).map((keyword) => `<span>${escapeHtml(keyword)}</span>`).join("")
         : "<span>키워드 준비중</span>";
-      const preview = personalityQuestion
-        ? question.recommendedAnswer || question.answer || "권장 답변 준비중입니다."
-        : modelAnswerForQuestion(question) || "모범 답안 준비중입니다.";
+      const isLockedQuestion = !canViewQuestionShortAnswer(question);
+      const lockBadge = isLockedQuestion ? '<span class="bank-lock-badge">패스</span>' : "";
+      const lockedCardClass = isLockedQuestion ? "locked-question-card" : "";
+      const questionHeadingHtml = isLockedQuestion
+        ? `<h2 class="bank-question-locked"><span>${escapeHtml(question.text)}</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 모범 답안을 확인하세요</span></h2>`
+        : `<h2>${escapeHtml(question.text)}</h2>`;
+      const preview = isLockedQuestion
+        ? "패스 이용권 전용 질문 · 답안입니다. 클릭해서 안내를 확인해보세요."
+        : personalityQuestion
+          ? question.recommendedAnswer || question.answer || "권장 답변 준비중입니다."
+          : modelAnswerForQuestion(question) || "모범 답안 준비중입니다.";
       const difficultyBadge = personalityQuestion
         ? ""
         : `<span class="bank-difficulty-badge ${questionBankDifficultyClass(question.difficulty)}">${escapeHtml(question.difficulty)}</span>`;
@@ -3429,7 +3779,7 @@ const renderQuestionBankList = () => {
             </div>
           `;
       return `
-        <article class="question-bank-card ${expanded ? "expanded" : ""} ${personalityQuestion ? "personality-card" : ""}" data-bank-card="${escapeHtml(question.id)}">
+        <article class="question-bank-card ${expanded ? "expanded" : ""} ${personalityQuestion ? "personality-card" : ""} ${lockedCardClass}" data-bank-card="${escapeHtml(question.id)}">
           <div class="question-bank-card-main">
             <button class="bank-icon-button bank-bookmark-button bank-bookmark-card-button ${savedToLibrary ? "active" : ""}" type="button" data-bank-bookmark="${question.id}" aria-label="${saveButtonLabel}" title="${saveButtonLabel}" aria-pressed="${savedToLibrary}">
               <i data-lucide="bookmark"></i>
@@ -3437,7 +3787,8 @@ const renderQuestionBankList = () => {
             <div class="question-bank-card-meta">
               ${difficultyBadge}
               ${categoryBadge}
-              <h2>${escapeHtml(question.text)}</h2>
+              ${lockBadge}
+              ${questionHeadingHtml}
             </div>
             <p class="question-bank-preview" ${expanded ? "hidden" : ""}>${escapeHtml(preview)}</p>
             ${keywordBlock}
@@ -3632,6 +3983,10 @@ const renderBookmarkDestinationModal = (status = "") => {
 const showBookmarkDestinationModal = (questionId, anchorElement) => {
   const question = questionBankQuestionById(questionId);
   if (!question) return;
+  if (!canViewQuestionShortAnswer(question)) {
+    showEntitlementModal("패스 전용 질문은 이용권 등록 후 저장·연습할 수 있습니다.");
+    return;
+  }
   if (!requireLoginForStudySave("question_bank", "bookmark")) return;
   state.questionBank.bookmarkDestinationKey = progressKey(question);
   state.questionBank.bookmarkDestinationCreatingSet = false;
@@ -3682,6 +4037,11 @@ const addBookmarkDestinationToSet = (setId) => {
   if (!question || !targetSet) return;
   const key = progressKey(question);
   const existingIndex = (targetSet.items || []).findIndex((item) => item.type === "bank" && item.key === key);
+  if (existingIndex < 0 && !isPremiumUser() && (targetSet.items || []).length >= FREE_MY_INTERVIEW_MAX_ITEMS) {
+    hideBookmarkDestinationModal();
+    showEntitlementModal(`무료 회원은 면접 세트당 최대 ${FREE_MY_INTERVIEW_MAX_ITEMS}문항까지 담을 수 있습니다. 패스 등록 시 무제한으로 추가할 수 있어요.`);
+    return;
+  }
   if (existingIndex >= 0) {
     targetSet.items.splice(existingIndex, 1);
     targetSet.updatedAt = Date.now();
@@ -3732,6 +4092,11 @@ const startBookmarkDestinationSetCreate = () => {
 };
 
 const createBookmarkDestinationSet = () => {
+  if (!isPremiumUser() && state.myInterview.sets.length >= FREE_MY_INTERVIEW_MAX_SETS) {
+    hideBookmarkDestinationModal();
+    showEntitlementModal(`무료 회원은 MY 면접 세트를 최대 ${FREE_MY_INTERVIEW_MAX_SETS}개까지 만들 수 있습니다. 패스 등록 시 무제한으로 생성할 수 있어요.`);
+    return;
+  }
   const question = bookmarkDestinationQuestion();
   const input = $("#bookmarkDestinationSetNameInput");
   const name = input?.value.trim() || "";
@@ -5497,6 +5862,10 @@ const renderMyInterview = () => {
 };
 
 const showMyInterviewSetModal = () => {
+  if (!isPremiumUser() && state.myInterview.sets.length >= FREE_MY_INTERVIEW_MAX_SETS) {
+    showEntitlementModal(`무료 회원은 MY 면접 세트를 최대 ${FREE_MY_INTERVIEW_MAX_SETS}개까지 만들 수 있습니다. 패스 등록 시 무제한으로 생성할 수 있어요.`);
+    return;
+  }
   elements.myInterviewSetName.value = "";
   elements.myInterviewSetStatus.textContent = "";
   elements.myInterviewSetModal.classList.add("open");
@@ -5511,6 +5880,11 @@ const hideMyInterviewSetModal = () => {
 };
 
 const createMyInterviewSet = () => {
+  if (!isPremiumUser() && state.myInterview.sets.length >= FREE_MY_INTERVIEW_MAX_SETS) {
+    hideMyInterviewSetModal();
+    showEntitlementModal(`무료 회원은 MY 면접 세트를 최대 ${FREE_MY_INTERVIEW_MAX_SETS}개까지 만들 수 있습니다. 패스 등록 시 무제한으로 생성할 수 있어요.`);
+    return;
+  }
   const name = elements.myInterviewSetName.value.trim();
   if (!name) {
     elements.myInterviewSetStatus.textContent = "면접 세트 이름을 입력해주세요.";
@@ -5667,21 +6041,26 @@ const renderMyInterviewExistingList = () => {
         const key = progressKey(question);
         const isAdded = existingKeys.has(key);
         const isSelected = selectedKeys.has(key);
+        const isLocked = !canViewQuestionShortAnswer(question);
         const personalityQuestion = isPersonalityQuestion(question);
         const difficultyBadge = personalityQuestion
           ? ""
           : `<span class="bank-difficulty-badge ${questionBankDifficultyClass(question.difficulty)}">${escapeHtml(question.difficulty)}</span>`;
+        const titleHtml = isLocked
+          ? `<span>${escapeHtml(question.text)}</span> <span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문을 확인하세요</span>`
+          : escapeHtml(question.text);
         return `
-          <label class="my-interview-existing-item ${isAdded ? "added" : ""}">
-            <input type="checkbox" data-my-interview-existing-key="${escapeHtml(key)}" ${isSelected ? "checked" : ""} ${isAdded ? "disabled" : ""} />
+          <label class="my-interview-existing-item ${isAdded ? "added" : ""} ${isLocked ? "locked" : ""}">
+            <input type="checkbox" data-my-interview-existing-key="${escapeHtml(key)}" ${isSelected ? "checked" : ""} ${isAdded || isLocked ? "disabled" : ""} />
             <div>
               <div class="my-bookmark-meta">
                 <span>${escapeHtml(questionBankRoleById(questionRoleId(question)).shortLabel)}</span>
                 ${difficultyBadge}
                 ${myInterviewCategoryBadge(question)}
+                ${isLocked ? '<span class="bank-lock-badge">패스</span>' : ""}
                 ${isAdded ? "<span>추가됨</span>" : ""}
               </div>
-              <strong>${escapeHtml(question.text)}</strong>
+              <strong>${titleHtml}</strong>
             </div>
           </label>
         `;
@@ -5730,6 +6109,10 @@ const hideMyInterviewAddModal = () => {
 };
 
 const showMyInterviewExportModal = () => {
+  if (!isPremiumUser()) {
+    showEntitlementModal("MY 면접 PDF 내보내기는 패스 이용권 전용 기능입니다.");
+    return;
+  }
   const activeSet = myInterviewActiveSet();
   if (!activeSet || !myInterviewExportEntriesForSet(activeSet).length) return;
   elements.myInterviewExportModal.classList.add("open");
@@ -5743,6 +6126,11 @@ const hideMyInterviewExportModal = () => {
 };
 
 const exportMyInterviewPdf = (includeAnswers = false) => {
+  if (!isPremiumUser()) {
+    hideMyInterviewExportModal();
+    showEntitlementModal("MY 면접 PDF 내보내기는 패스 이용권 전용 기능입니다.");
+    return;
+  }
   const activeSet = myInterviewActiveSet();
   if (!activeSet || !myInterviewExportEntriesForSet(activeSet).length) return;
   const printWindow = window.open("", "_blank");
@@ -5767,6 +6155,11 @@ const addExistingQuestionsToMyInterview = () => {
   const existingKeys = new Set(activeSet.items.filter((item) => item.type === "bank").map((item) => item.key));
   const nextKeys = state.myInterview.existingSelectedKeys.filter((key) => questionByProgressKey(key) && !existingKeys.has(key));
   if (!nextKeys.length) return;
+  if (!isPremiumUser() && activeSet.items.length + nextKeys.length > FREE_MY_INTERVIEW_MAX_ITEMS) {
+    hideMyInterviewAddModal();
+    showEntitlementModal(`무료 회원은 면접 세트당 최대 ${FREE_MY_INTERVIEW_MAX_ITEMS}문항까지 담을 수 있습니다. 패스 등록 시 무제한으로 추가할 수 있어요.`);
+    return;
+  }
   activeSet.items.push(...nextKeys.map((key) => ({ type: "bank", key, mark: "", addedAt: Date.now() })));
   activeSet.updatedAt = Date.now();
   state.myInterview.existingSelectedKeys = [];
@@ -5780,6 +6173,11 @@ const addExistingQuestionsToMyInterview = () => {
 const addCustomQuestionToMyInterview = () => {
   const activeSet = myInterviewActiveSet();
   if (!activeSet || isMyInterviewBookmarkSet(activeSet)) return;
+  if (!isPremiumUser() && activeSet.items.length >= FREE_MY_INTERVIEW_MAX_ITEMS) {
+    hideMyInterviewAddModal();
+    showEntitlementModal(`무료 회원은 면접 세트당 최대 ${FREE_MY_INTERVIEW_MAX_ITEMS}문항까지 담을 수 있습니다. 패스 등록 시 무제한으로 추가할 수 있어요.`);
+    return;
+  }
   const text = elements.myInterviewCustomQuestion.value.trim();
   if (!text) {
     elements.myInterviewCustomStatus.textContent = "질문을 입력해주세요.";
@@ -7694,6 +8092,10 @@ const bindInterviewControls = () => {
     closeMobileMenu();
     openPersonalityQuestionBank();
   });
+  elements.accountMenuEntitlementButton?.addEventListener("click", () => {
+    hideAccountMenu();
+    showEntitlementModal();
+  });
   elements.accountMenuLogoutButton.addEventListener("click", signOut);
   elements.mobileMenuButton.addEventListener("click", openMobileMenu);
   elements.mobileMenuCloseButton.addEventListener("click", closeMobileMenu);
@@ -7702,6 +8104,10 @@ const bindInterviewControls = () => {
     if (event.target.closest("[data-view]")) {
       closeMobileMenu();
     }
+  });
+  elements.mobileMenuEntitlementButton?.addEventListener("click", () => {
+    closeMobileMenu();
+    showEntitlementModal();
   });
   elements.mobileMenuHelpButton.addEventListener("click", () => {
     closeMobileMenu();
@@ -7729,6 +8135,25 @@ const bindInterviewControls = () => {
     }
   });
   elements.closeAuthButton.addEventListener("click", hideAuthModal);
+  elements.closeEntitlementButton?.addEventListener("click", hideEntitlementModal);
+  elements.couponRedeemForm?.addEventListener("submit", redeemCoupon);
+  elements.entitlementLoginButton?.addEventListener("click", () => {
+    hideEntitlementModal();
+    showAuthModal();
+    setAuthStatus("쿠폰을 등록하려면 먼저 로그인해주세요.", "warning");
+  });
+  elements.entitlementModal?.addEventListener("click", (event) => {
+    if (event.target === elements.entitlementModal) {
+      hideEntitlementModal();
+    }
+  });
+  document.addEventListener("click", (event) => {
+    const trigger = event.target.closest("[data-open-entitlement-modal]");
+    if (!trigger) return;
+    event.preventDefault();
+    event.stopPropagation();
+    showEntitlementModal(trigger.dataset.openEntitlementModal || "");
+  });
   elements.magicLinkForm.addEventListener("submit", sendMagicLink);
   elements.googleLoginButton.addEventListener("click", signInWithGoogle);
   elements.signOutButton.addEventListener("click", signOut);

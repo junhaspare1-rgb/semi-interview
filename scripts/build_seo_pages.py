@@ -1,5 +1,6 @@
 import json
 import shutil
+import sys
 from datetime import date, datetime, timezone
 from email.utils import format_datetime
 from html import escape
@@ -7,17 +8,21 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from build_question_bundles import compute_free_keys, make_question_teaser  # noqa: E402
+
 SITE_URL = "https://xn--e42b13ak0f.kr"
 LASTMOD = date.today().isoformat()
 RSS_PUBDATE = format_datetime(datetime.now(timezone.utc))
-ASSET_VERSION = "20260519-naver-seo"
+ASSET_VERSION = "20260519-monetization-v2"
 
 SEO_CONFIG_PATH = ROOT / "data" / "seo-pages.json"
 QUESTION_SOURCES = {
-    "process": ROOT / "data" / "process-questions.json",
-    "package-test": ROOT / "data" / "package-test-questions.json",
-    "device": ROOT / "data" / "device-questions.json",
-    "personality": ROOT / "data" / "personality-questions.json",
+    "process": ROOT / "functions" / "_data" / "source" / "process-questions.json",
+    "package-test": ROOT / "functions" / "_data" / "source" / "package-test-questions.json",
+    "device": ROOT / "functions" / "_data" / "source" / "device-questions.json",
+    "personality": ROOT / "functions" / "_data" / "source" / "personality-questions.json",
 }
 
 APP_URLS = [
@@ -77,6 +82,7 @@ def load_json(path):
 
 
 def load_questions():
+    free_keys = compute_free_keys()
     questions = []
     for role_id, path in QUESTION_SOURCES.items():
         if not path.exists():
@@ -89,6 +95,7 @@ def load_questions():
             question = clean_text(record.get("question"))
             if not question:
                 continue
+            key = f"{role_id}:{record.get('id')}"
             questions.append(
                 {
                     **record,
@@ -103,6 +110,7 @@ def load_questions():
                     "category": clean_text(record.get("category")),
                     "difficulty": clean_text(record.get("difficulty")),
                     "keywords": [clean_text(keyword) for keyword in record.get("keywords", []) if clean_text(keyword)],
+                    "isFree": key in free_keys,
                 }
             )
     return questions
@@ -204,20 +212,28 @@ def select_questions(questions, page):
             role_id: order_within_role([q for q in candidates if q["roleId"] == role_id])
             for role_id in source_roles_order
         }
-        return round_robin_buckets(source_roles_order, role_buckets, limit=limit)
+        ordered = round_robin_buckets(source_roles_order, role_buckets)
+    else:
+        ordered = order_within_role(candidates)
 
-    ordered = order_within_role(candidates)
-    selected = []
+    # Deduplicate while preserving order, then ensure up to 8 free sample answers lead the page.
+    deduped = []
     seen = set()
     for question in ordered:
         key = (question["roleId"], str(question.get("id")))
         if key in seen:
             continue
-        selected.append(question)
+        deduped.append(question)
         seen.add(key)
-        if len(selected) >= limit:
-            break
-    return selected
+
+    free_items = [q for q in deduped if q.get("isFree")]
+    locked_items = [q for q in deduped if not q.get("isFree")]
+    target_free = min(8, len(free_items), limit)
+    picked_free = free_items[:target_free]
+    picked_locked = locked_items[: limit - len(picked_free)]
+    remainder = [q for q in deduped if q not in picked_free and q not in picked_locked]
+    combined = (picked_free + picked_locked + remainder)[:limit]
+    return [q for q in combined if q.get("isFree")] + [q for q in combined if not q.get("isFree")]
 
 
 def path_for_slug(slug):
@@ -259,34 +275,53 @@ def paragraphs(text, max_count=4):
 
 
 def question_card(question):
+    is_free = bool(question.get("isFree"))
+    kw_limit = 5 if is_free else 3
     keywords = "".join(
         f"<span>{html_escape(keyword)}</span>"
-        for keyword in question.get("keywords", [])[:5]
+        for keyword in question.get("keywords", [])[:kw_limit]
     )
-    answer = answer_preview(question)
-    answer_block = "".join(f"<p>{html_escape(item)}</p>" for item in paragraphs(answer, 2))
     if question["roleId"] == "personality":
         answer_heading = "권장 답변"
         href = "/questions?type=personality"
     else:
         answer_heading = "답변 예시"
-        href = app_practice_href(question)
+        href = app_practice_href(question) if is_free else f"/questions?role={question['roleId']}" if question["roleId"] != "process" else "/questions"
 
-    return f"""<article class="seo-question-card seo-target-question">
+    if is_free:
+        heading_html = html_escape(question.get("question"))
+        answer = answer_preview(question)
+        answer_block = "".join(f"<p>{html_escape(item)}</p>" for item in paragraphs(answer, 2))
+        preview_html = f"""<div class="seo-answer-preview">
+      <strong>{answer_heading}</strong>
+      {answer_block}
+    </div>"""
+        cta_label = "연습하기"
+    else:
+        teaser = make_question_teaser(question.get("question"))
+        heading_html = (
+            f'<span class="seo-question-teaser">{html_escape(teaser)}</span> '
+            f'<span class="question-blur-tail" aria-hidden="true">패스 이용권으로 전체 질문과 핵심 답변을 확인하세요</span>'
+        )
+        preview_html = """<div class="seo-answer-preview seo-answer-locked">
+      <strong>패스 이용권 전용 질문 · 답안</strong>
+      <p>전체 질문과 40초·2분 모범 답안은 반면뿌 패스 이용권으로 확인할 수 있습니다.</p>
+    </div>"""
+        cta_label = "답안 확인하기"
+
+    badge_html = "" if is_free else '\n      <span class="bank-lock-badge">패스</span>'
+    return f"""<article class="seo-question-card seo-target-question{" locked-question-card" if not is_free else ""}">
   <div>
     <p class="seo-card-meta">
       <span>{html_escape(question["roleLabel"])}</span>
       <span>{html_escape(question.get("difficulty") or "면접")}</span>
-      <span>{html_escape(question.get("category"))}</span>
+      <span>{html_escape(question.get("category"))}</span>{badge_html}
     </p>
-    <h3>{html_escape(question.get("question"))}</h3>
+    <h3>{heading_html}</h3>
     <div class="seo-keywords">{keywords}</div>
-    <div class="seo-answer-preview">
-      <strong>{answer_heading}</strong>
-      {answer_block}
-    </div>
+    {preview_html}
   </div>
-  <a class="seo-card-cta" href="{html_escape(href)}">연습하기</a>
+  <a class="seo-card-cta" href="{html_escape(href)}">{cta_label}</a>
 </article>"""
 
 
@@ -381,6 +416,8 @@ def structured_data_for_page(page):
 def faq_structured_data(selected_questions):
     entities = []
     for question in selected_questions:
+        if not question.get("isFree"):
+            continue
         answer = answer_preview(question)
         if not answer:
             continue
@@ -497,7 +534,7 @@ def render_page(page, questions, pages_by_slug, all_pages):
             {
                 "@type": "ListItem",
                 "position": index + 1,
-                "name": question["question"],
+                "name": question["question"] if question.get("isFree") else make_question_teaser(question["question"]),
                 "url": absolute_url(
                     "/questions?type=personality"
                     if question["roleId"] == "personality"
@@ -567,14 +604,22 @@ def render_rss_item_html(page, selected_questions):
     notice_html = f"<p><strong>안내:</strong> {html_escape(page['notice'])}</p>" if page.get("notice") else ""
     qa_items = []
     for index, question in enumerate(selected_questions, 1):
-        answer = answer_preview(question)
-        keywords = ", ".join(question.get("keywords", [])[:5])
+        is_free = bool(question.get("isFree"))
+        kw_limit = 5 if is_free else 3
+        keywords = ", ".join(question.get("keywords", [])[:kw_limit])
         keyword_html = f"<p><strong>핵심 키워드:</strong> {html_escape(keywords)}</p>" if keywords else ""
+        if is_free:
+            q_title = question["question"]
+            answer = answer_preview(question)
+            answer_html = f"<p>{html_escape(answer)}</p>"
+        else:
+            q_title = make_question_teaser(question["question"])
+            answer_html = "<p><em>패스 이용권 전용 질문 · 답안입니다. 전체 질문과 모범 답안은 패스 등록 후 확인할 수 있습니다.</em></p>"
         qa_items.append(
             f"<article>"
-            f"<h3>{index}. {html_escape(question['question'])}</h3>"
+            f"<h3>{index}. {html_escape(q_title)}</h3>"
             f"<p><em>[{html_escape(question['roleLabel'])} / {html_escape(question.get('category'))} / {html_escape(question.get('difficulty') or '면접')}]</em></p>"
-            f"<p>{html_escape(answer)}</p>"
+            f"{answer_html}"
             f"{keyword_html}"
             f"</article>"
         )
