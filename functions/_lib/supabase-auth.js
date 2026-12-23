@@ -131,3 +131,112 @@ export const getUserEntitlement = async (userId, env) => {
     aiCredits: Number.isFinite(Number(row.ai_credits)) ? Math.max(0, Number(row.ai_credits)) : 0,
   };
 };
+
+export const callSupabaseRpc = async (fnName, body, env) => {
+  const { supabaseUrl, supabaseServiceKey } = getSupabaseEnv(env);
+  if (!supabaseUrl || !supabaseServiceKey) {
+    throw new Error("Supabase 서버 설정(SUPABASE_SERVICE_ROLE_KEY)이 필요합니다.");
+  }
+
+  const response = await fetch(`${supabaseUrl}/rest/v1/rpc/${encodeURIComponent(fnName)}`, {
+    method: "POST",
+    headers: {
+      apikey: supabaseServiceKey,
+      Authorization: `Bearer ${supabaseServiceKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body || {}),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`RPC(${fnName}) 호출 실패 (HTTP ${response.status}) ${detail.slice(0, 140)}`.trim());
+  }
+
+  return response.json().catch(() => null);
+};
+
+export const saveAiEvaluationReport = async (record, env) => {
+  const { supabaseUrl, supabaseServiceKey } = getSupabaseEnv(env);
+  if (!supabaseUrl || !supabaseServiceKey) return null;
+
+  try {
+    const response = await fetch(`${supabaseUrl}/rest/v1/ai_evaluation_reports`, {
+      method: "POST",
+      headers: {
+        apikey: supabaseServiceKey,
+        Authorization: `Bearer ${supabaseServiceKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=representation",
+      },
+      body: JSON.stringify(record),
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      console.warn(`saveAiEvaluationReport skipped (HTTP ${response.status}): ${detail.slice(0, 140)}`);
+      return null;
+    }
+
+    const rows = await response.json().catch(() => []);
+    return Array.isArray(rows) ? rows[0] || null : rows;
+  } catch (error) {
+    console.warn("saveAiEvaluationReport error:", error?.message || error);
+    return null;
+  }
+};
+
+export const listAiEvaluationReports = async (userId, env, limit = 15) => {
+  const { supabaseUrl, supabaseServiceKey } = getSupabaseEnv(env);
+  if (!supabaseUrl || !supabaseServiceKey || !userId) return [];
+
+  const safeLimit = Math.max(1, Math.min(50, Number(limit) || 15));
+  const selectFields = "id,role_id,question_id,category,difficulty,question_text,transcript,total_score,evaluation_json,model_stt,model_scoring,created_at";
+  const url = `${supabaseUrl}/rest/v1/ai_evaluation_reports?user_id=eq.${encodeURIComponent(userId)}&select=${selectFields}&order=created_at.desc&limit=${safeLimit}`;
+
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      headers: {
+        apikey: supabaseServiceKey,
+        Authorization: `Bearer ${supabaseServiceKey}`,
+        Accept: "application/json",
+      },
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      console.warn(`listAiEvaluationReports skipped (HTTP ${response.status}): ${detail.slice(0, 140)}`);
+      return [];
+    }
+
+    const rows = await response.json().catch(() => []);
+    return Array.isArray(rows) ? rows : [];
+  } catch (error) {
+    console.warn("listAiEvaluationReports error:", error?.message || error);
+    return [];
+  }
+};
+
+export const deleteAiEvaluationReport = async (userId, reportId, env) => {
+  const { supabaseUrl, supabaseServiceKey } = getSupabaseEnv(env);
+  if (!supabaseUrl || !supabaseServiceKey || !userId || !reportId) {
+    return { ok: false, message: "삭제 요청 정보가 올바르지 않습니다." };
+  }
+
+  const url = `${supabaseUrl}/rest/v1/ai_evaluation_reports?id=eq.${encodeURIComponent(reportId)}&user_id=eq.${encodeURIComponent(userId)}`;
+  const response = await fetch(url, {
+    method: "DELETE",
+    headers: {
+      apikey: supabaseServiceKey,
+      Authorization: `Bearer ${supabaseServiceKey}`,
+    },
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`리포트 삭제 실패 (HTTP ${response.status}) ${detail.slice(0, 120)}`.trim());
+  }
+
+  return { ok: true };
+};

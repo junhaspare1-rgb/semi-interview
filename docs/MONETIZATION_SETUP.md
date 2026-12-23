@@ -82,3 +82,18 @@ python -B scripts\build_seo_pages.py
 
 - `checkoutUrl`이 비어 있으면 버튼 클릭 시 **얼리버드 구매 알림 이메일 접수 폼**이 자동으로 펼쳐집니다. *(기존 `/api/waitlist` 저장소 활용)*
 - 구매 완료 후 쿠폰 코드를 전달하면 사용자가 하단 `이미 쿠폰 코드가 있으신가요?`를 열어 바로 등록할 수 있습니다.
+
+---
+
+## 7. AI 모의면접 정식화 (2단계) 추가 체크리스트
+
+1. **Supabase SQL Editor**에서 [supabase/schema.sql](../supabase/schema.sql) 하단의 **Step 2** 블록(또는 전체 SQL)을 실행합니다.
+   - `ai_evaluation_reports` (AI 채점 결과 저장 테이블)
+   - `consume_ai_credit_for_user` (원자적 크레딧 1회 차감)
+   - `refund_ai_credit_for_user` (오류 시 자동 1회 복구)
+   - 신규 가입 기본 AI 체험 크레딧: **2회**
+2. **Cloudflare Pages** → `Settings` → `Variables and Secrets`에 아래 값이 **Production**에 등록되어 있는지 확인합니다.
+   - `OPENAI_API_KEY` (필수)
+   - `SUPABASE_SERVICE_ROLE_KEY` (필수)
+   - `AI_SCORE_MODEL` (선택, 기본값 `gpt-5-mini`)
+3. 참고: 숨겨진 `/#stt-test` 페이지(`/api/stt-test`)는 기존처럼 `AI_ADMIN_KEY` 관리자 키로 보호됩니다.

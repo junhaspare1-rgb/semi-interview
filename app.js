@@ -110,6 +110,9 @@ const state = {
   aiEvaluationConsent: false,
   aiEvaluations: {},
   aiEvaluating: false,
+  aiReports: [],
+  aiReportsLoaded: false,
+  aiReportsLoading: false,
   aiAdminKey: "",
   reportTarget: null,
   auth: {
@@ -133,7 +136,6 @@ const state = {
     loading: false,
     redeeming: false,
     selectedPlanId: "pass-30",
-    notifySubmitting: false,
   },
   pendingView: "home",
   pendingPracticeIndex: null,
@@ -448,11 +450,12 @@ const cacheElements = () => {
     "closeEntitlementButton",
     "entitlementReason",
     "entitlementPlanGrid",
+    "entitlementCompareTable",
     "entitlementBuyButton",
-    "entitlementNotifyBox",
-    "entitlementNotifyForm",
-    "entitlementNotifyEmail",
-    "entitlementNotifyStatus",
+    "mockAiCreditBadge",
+    "aiReportHistoryCard",
+    "aiReportHistoryCount",
+    "aiReportHistoryList",
     "couponRedeemDetails",
     "entitlementPlanBadge",
     "entitlementExpiryText",
@@ -893,6 +896,36 @@ const setInterviewMode = (mode) => {
   syncInterviewModeUi();
 };
 
+const syncMockAiCreditUi = () => {
+  const badge = elements.mockAiCreditBadge;
+  const signedIn = Boolean(state.auth.user);
+  const credits = Math.max(0, Number(state.entitlement.aiCredits) || 0);
+
+  if (badge) {
+    if (!signedIn) {
+      badge.textContent = "로그인 시 무료 2회 체험";
+      badge.dataset.tone = "info";
+    } else if (credits > 0) {
+      badge.textContent = `남은 AI 크레딧 ${credits}회 · 1회 1문항`;
+      badge.dataset.tone = "ready";
+    } else {
+      badge.textContent = "AI 크레딧 0회 · 충전 필요";
+      badge.dataset.tone = "empty";
+    }
+  }
+
+  if (
+    getSelectedInterviewMode() === "ai" &&
+    elements.homeView?.classList.contains("active") &&
+    (!signedIn || (state.entitlement.loaded && credits <= 0))
+  ) {
+    $$(".interview-mode-card").forEach((item) => {
+      item.classList.toggle("active", item.dataset.interviewMode === "standard");
+    });
+    syncInterviewModeUi();
+  }
+};
+
 const syncInterviewModeUi = () => {
   const isAiMode = getSelectedInterviewMode() === "ai";
   $$(".configurable-field").forEach((field) => {
@@ -1281,14 +1314,29 @@ const confirmAiAdminKey = () => {
   setInterviewMode("ai");
 };
 
+const ensureAiInterviewAccess = () => {
+  if (!state.auth.user || !state.auth.session?.access_token) {
+    showAuthModal();
+    setAuthStatus("AI 모의면접은 로그인 후 이용할 수 있습니다. 신규 가입 시 무료 2회 체험이 제공됩니다.", "warning");
+    trackEvent("login_required", { source: "ai_mock_interview" });
+    return false;
+  }
+  const credits = Math.max(0, Number(state.entitlement.aiCredits) || 0);
+  if (credits <= 0) {
+    state.entitlement.selectedPlanId = "pass-30";
+    showEntitlementModal("남은 AI 크레딧이 없습니다. 30일 패스(AI 5회) 또는 90일 시즌 패스(AI 15회)로 충전해 보세요.");
+    return false;
+  }
+  return true;
+};
+
 const startInterview = () => {
   if (elements.startInterview.disabled) return;
   readConfig();
   if (state.interviewMode === "standard") {
     state.aiEvaluationConsent = false;
   }
-  if (state.interviewMode === "ai" && !isAiAdminUnlocked()) {
-    showAiAdminModal();
+  if (state.interviewMode === "ai" && !ensureAiInterviewAccess()) {
     return;
   }
   if (state.interviewMode === "ai" && !state.aiEvaluationConsent) {
@@ -1325,15 +1373,15 @@ const showStartEnvironmentModal = (options = {}) => {
   state.pendingSessionSource = hasCustomSession ? String(options.sessionSource || "selected_questions") : "";
   state.pendingStartMode = mode;
   const isAiMode = mode === "ai";
-  if (isAiMode && !isAiAdminUnlocked()) {
-    showAiAdminModal();
+  if (isAiMode && !ensureAiInterviewAccess()) {
     return;
   }
+  const remainingCredits = Math.max(0, Number(state.entitlement.aiCredits) || 0);
   elements.startEnvironmentTitle.textContent = isAiMode
     ? "AI 모의면접은 답변 음성 분석 동의가 필요합니다."
     : "반면뿌는 PC 환경에 최적화되어 있습니다.";
   elements.startEnvironmentDescription.textContent = isAiMode
-    ? "AI 채점을 위해 면접 종료 후 문항별 답변 음성 파일을 OpenAI API로 전송하고, 전사문과 답변 예시를 바탕으로 분석합니다. 현재 파일럿 테스트에서는 AI 모의면접이 1문항, 준비 10초, 답변 2분으로 진행됩니다."
+    ? `AI 채점을 위해 면접 종료 후 답변 음성 파일을 OpenAI API로 전송해 전사문·점수·피드백을 제공합니다.\n1문항 · 준비 10초 · 답변 2분으로 진행되며 AI 크레딧 1회가 차감됩니다. (현재 남은 크레딧: ${remainingCredits}회, 오류 시 자동 복구)`
     : "모바일 환경에서는 카메라 권한, 녹화 저장, 복기 기능이 기기와 브라우저 환경에 따라 제한될 수 있습니다.\n원활한 모의면접을 위해 PC 크롬 환경을 권장합니다.";
   elements.startEnvironmentConsentLabel.hidden = !isAiMode;
   elements.startEnvironmentConsent.checked = false;
@@ -1942,6 +1990,7 @@ const renderEntitlementUi = () => {
   if (elements.entitlementGuestActions) {
     elements.entitlementGuestActions.hidden = signedIn;
   }
+  syncMockAiCreditUi();
 };
 
 const setCouponStatus = (message = "", tone = "muted") => {
@@ -2030,6 +2079,71 @@ const renderPricingPlans = () => {
       })
       .join("");
   }
+  if (elements.entitlementCompareTable && plans.length) {
+    const compareRows = [
+      {
+        label: "이용 기간",
+        render: (plan) => {
+          const daysMatch = String(plan.durationLabel || plan.name || "").match(/(\d+\s*일)/);
+          return `<span class="compare-accent">${escapeHtml(daysMatch ? daysMatch[1] : plan.name)}</span>`;
+        },
+      },
+      {
+        label: "전체 질문 · 40초 답변",
+        render: () => `<span class="compare-check" aria-label="포함">✓</span>`,
+      },
+      {
+        label: "2분 스크립트 · 인성 답안",
+        render: () => `<span class="compare-check" aria-label="포함">✓</span>`,
+      },
+      {
+        label: "MY 면접 무제한 · PDF",
+        render: () => `<span class="compare-check" aria-label="포함">✓</span>`,
+      },
+      {
+        label: "AI 모의면접 크레딧",
+        render: (plan) => {
+          const credits = Number(plan.aiCredits) || 0;
+          return credits > 0
+            ? `<span class="compare-accent">${credits}회</span>`
+            : `<span class="compare-excluded">✕ 미포함</span>`;
+        },
+      },
+    ];
+
+    const headerCells = plans
+      .map((plan) => {
+        const active = selected && plan.id === selected.id;
+        return `<th scope="col" class="${active ? "is-selected" : ""}" data-select-plan="${escapeHtml(plan.id)}">${escapeHtml(plan.name)}</th>`;
+      })
+      .join("");
+
+    const bodyRows = compareRows
+      .map((row) => {
+        const cells = plans
+          .map((plan) => {
+            const active = selected && plan.id === selected.id;
+            return `<td class="${active ? "is-selected" : ""}" data-select-plan="${escapeHtml(plan.id)}">${row.render(plan)}</td>`;
+          })
+          .join("");
+        return `<tr><td class="col-label">${escapeHtml(row.label)}</td>${cells}</tr>`;
+      })
+      .join("");
+
+    elements.entitlementCompareTable.innerHTML = `
+      <table class="entitlement-compare-table" aria-label="이용권 옵션별 혜택 비교표">
+        <thead>
+          <tr>
+            <th scope="col" class="col-label">혜택 비교</th>
+            ${headerCells}
+          </tr>
+        </thead>
+        <tbody>
+          ${bodyRows}
+        </tbody>
+      </table>
+    `;
+  }
   if (elements.entitlementBuyButton && selected) {
     const label = elements.entitlementBuyButton.querySelector("span");
     const buyText = `${selected.name} ${formatKrw(selected.price)} 구매하기`;
@@ -2062,66 +2176,10 @@ const handleEntitlementBuyClick = () => {
     return;
   }
 
-  if (elements.entitlementNotifyBox) {
-    elements.entitlementNotifyBox.hidden = false;
+  if (elements.couponRedeemDetails) {
+    elements.couponRedeemDetails.open = true;
   }
-  if (elements.entitlementNotifyStatus) {
-    elements.entitlementNotifyStatus.textContent = "";
-  }
-  if (elements.entitlementNotifyEmail) {
-    if (!elements.entitlementNotifyEmail.value && state.auth.user?.email) {
-      elements.entitlementNotifyEmail.value = state.auth.user.email;
-    }
-    window.setTimeout(() => elements.entitlementNotifyEmail.focus(), 0);
-  }
-};
-
-const submitEntitlementNotify = async (event) => {
-  event.preventDefault();
-  if (state.entitlement.notifySubmitting) return;
-  const plan = getSelectedPricingPlan();
-  const email = String(elements.entitlementNotifyEmail?.value || "").trim();
-  if (!EMAIL_PATTERN.test(email)) {
-    if (elements.entitlementNotifyStatus) {
-      elements.entitlementNotifyStatus.textContent = "안내받을 이메일을 정확히 입력해주세요.";
-      elements.entitlementNotifyStatus.dataset.tone = "warning";
-    }
-    return;
-  }
-  const payload = {
-    email,
-    role: plan?.id || "pass-30",
-    roleLabel: plan?.name || "30일 패스",
-    source: "pricing_modal",
-    path: window.location.pathname,
-    client: {
-      userAgent: navigator.userAgent,
-      language: navigator.language,
-      submittedAt: new Date().toISOString(),
-    },
-  };
-  state.entitlement.notifySubmitting = true;
-  if (elements.entitlementNotifyStatus) {
-    elements.entitlementNotifyStatus.textContent = "신청을 접수하는 중입니다...";
-    elements.entitlementNotifyStatus.dataset.tone = "muted";
-  }
-  try {
-    await postWaitlistPayload(payload);
-    if (elements.entitlementNotifyStatus) {
-      elements.entitlementNotifyStatus.textContent = `${payload.roleLabel} 얼리버드 구매 링크 오픈 알림이 등록되었습니다.`;
-      elements.entitlementNotifyStatus.dataset.tone = "success";
-    }
-    trackEvent("pricing_waitlist_submit", { plan_id: payload.role, queued: 0 });
-  } catch (error) {
-    queueWaitlistPayload(payload);
-    if (elements.entitlementNotifyStatus) {
-      elements.entitlementNotifyStatus.textContent = "임시 저장했습니다. 다음 접속 시 자동으로 다시 전송됩니다.";
-      elements.entitlementNotifyStatus.dataset.tone = "warning";
-    }
-    trackEvent("pricing_waitlist_submit", { plan_id: payload.role, queued: 1 });
-  } finally {
-    state.entitlement.notifySubmitting = false;
-  }
+  setCouponStatus("현재 결제 페이지를 준비 중입니다. 이미 쿠폰 코드가 있다면 아래에 입력해주세요.", "muted");
 };
 
 const showEntitlementModal = (reason = "", options = {}) => {
@@ -2129,12 +2187,6 @@ const showEntitlementModal = (reason = "", options = {}) => {
   if (elements.entitlementReason) {
     elements.entitlementReason.textContent = reason || "";
     elements.entitlementReason.hidden = !reason;
-  }
-  if (elements.entitlementNotifyBox) {
-    elements.entitlementNotifyBox.hidden = true;
-  }
-  if (elements.entitlementNotifyStatus) {
-    elements.entitlementNotifyStatus.textContent = "";
   }
   if (elements.couponRedeemDetails) {
     elements.couponRedeemDetails.open = Boolean(options.openCoupon);
@@ -2202,6 +2254,7 @@ const fetchEntitlementAndUnlock = async ({ force = false } = {}) => {
 
     renderEntitlementUi();
     renderActiveAnswerScriptView();
+    loadAiEvaluationReports({ force: true });
   } catch (error) {
     console.warn("Entitlement fetch failed:", error);
   } finally {
@@ -2278,8 +2331,12 @@ const applyAuthSession = (session) => {
     state.myInterview.remoteLoaded = false;
     if (!nextUserId) {
       resetEntitlementState();
+      state.aiReports = [];
+      state.aiReportsLoaded = false;
+      renderAiEvaluationHistory();
     } else {
       state.entitlement.loaded = false;
+      state.aiReportsLoaded = false;
     }
     state.myInterview.syncPending = false;
     state.myInterview.syncInProgress = false;
@@ -7110,6 +7167,15 @@ const setAiEvaluationState = (questionIndex, nextState) => {
   renderResultPage();
 };
 
+const inferAudioExtFromMime = (mimeType = "") => {
+  const lower = String(mimeType || "").toLowerCase();
+  if (lower.includes("mp4")) return "mp4";
+  if (lower.includes("m4a") || lower.includes("aac")) return "m4a";
+  if (lower.includes("ogg")) return "ogg";
+  if (lower.includes("wav")) return "wav";
+  return "webm";
+};
+
 const postAiEvaluation = async (question, recording) => {
   const aiAudio = recording?.audioBlob || recording?.blob;
   if (!aiAudio) {
@@ -7120,18 +7186,29 @@ const postAiEvaluation = async (question, recording) => {
     throw new Error("답변 음성 파일이 25MB를 초과해 AI 채점을 진행할 수 없습니다.");
   }
 
+  const token = state.auth.session?.access_token;
+  if (!state.auth.user || !token) {
+    throw new Error("AI 채점을 이용하려면 먼저 로그인해주세요.");
+  }
+
+  const ext = inferAudioExtFromMime(aiAudio.type);
+  const roleId = question.roleId || state.config.role || "process";
   const formData = new FormData();
-  formData.append("audio", aiAudio, `answer-${question.originalIndex}.webm`);
+  formData.append("audio", aiAudio, `answer-${question.originalIndex}.${ext}`);
+  formData.append("roleId", roleId);
+  formData.append("questionId", String(question.id || ""));
   formData.append("question", question.text);
   formData.append("modelAnswer", question.answer || "");
   formData.append("keywords", JSON.stringify(question.keywords || []));
   formData.append("category", question.category || "");
   formData.append("difficulty", question.difficulty || "");
   formData.append("questionIndex", String(question.originalIndex));
-  formData.append("adminKey", state.aiAdminKey || "");
 
   const response = await fetch("/api/evaluate-answer", {
     method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
     body: formData,
   });
 
@@ -7143,14 +7220,171 @@ const postAiEvaluation = async (question, recording) => {
     payload = {};
   }
 
+  if (Number.isFinite(Number(payload.remainingAiCredits))) {
+    state.entitlement.aiCredits = Math.max(0, Number(payload.remainingAiCredits));
+    renderEntitlementUi();
+  }
+
   if (!response.ok || !payload.ok) {
     const fallbackMessage = responseText
       ? `AI 채점 요청 실패 (HTTP ${response.status}): ${responseText.slice(0, 180)}`
       : `AI 채점 요청 실패 (HTTP ${response.status})`;
-    throw new Error(payload.message || fallbackMessage);
+    const err = new Error(payload.message || fallbackMessage);
+    err.code = payload.code || "";
+    throw err;
   }
 
   return payload.evaluation;
+};
+
+const formatAiReportDate = (isoString) => {
+  if (!isoString) return "";
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+};
+
+const roleDisplayLabel = (roleId) => {
+  const labels = {
+    process: "공정/양산",
+    "package-test": "Package & Test",
+    device: "소자",
+    personality: "인성",
+  };
+  return labels[roleId] || roleId || "반도체";
+};
+
+const renderAiEvaluationHistory = () => {
+  const card = elements.aiReportHistoryCard;
+  const listEl = elements.aiReportHistoryList;
+  const countEl = elements.aiReportHistoryCount;
+  if (!card || !listEl) return;
+
+  const signedIn = Boolean(state.auth.user);
+  if (!signedIn) {
+    card.hidden = true;
+    listEl.innerHTML = "";
+    return;
+  }
+
+  const reports = Array.isArray(state.aiReports) ? state.aiReports : [];
+  card.hidden = false;
+  if (countEl) {
+    countEl.textContent = `${reports.length}건`;
+  }
+
+  if (!reports.length) {
+    listEl.innerHTML = `<p class="ai-history-empty">${state.aiReportsLoading ? "평가 기록을 불러오는 중입니다..." : "아직 저장된 AI 평가 기록이 없습니다. AI 모의면접을 진행하면 이곳에 자동 저장됩니다."}</p>`;
+    return;
+  }
+
+  listEl.innerHTML = reports
+    .map((report) => {
+      const ev = report.evaluation_json || {};
+      const dateText = formatAiReportDate(report.created_at);
+      const roleLabel = roleDisplayLabel(report.role_id);
+      const score = Number.isFinite(Number(report.total_score)) ? Math.round(Number(report.total_score)) : "-";
+      return `
+        <details class="ai-history-item">
+          <summary class="ai-history-summary">
+            <div>
+              <div class="ai-history-meta">
+                <span class="ai-history-role">${escapeHtml(roleLabel)}</span>
+                ${report.category ? `<span>${escapeHtml(report.category)}</span>` : ""}
+                ${dateText ? `<span>${escapeHtml(dateText)}</span>` : ""}
+              </div>
+              <strong class="ai-history-question">${escapeHtml(report.question_text || "질문")}</strong>
+            </div>
+            <div class="ai-history-right">
+              <span class="ai-history-score">${escapeHtml(score)}점</span>
+            </div>
+          </summary>
+          <div class="ai-history-body">
+            <div class="ai-transcript">
+              <h4>STT 전사문</h4>
+              <p>${escapeHtml(ev.transcript || report.transcript || "전사문이 없습니다.")}</p>
+            </div>
+            <div class="ai-rubric-grid">
+              ${renderRubric(ev.rubric)}
+            </div>
+            <div class="ai-feedback-grid">
+              <article>
+                <h4>강점</h4>
+                <ul>${renderListItems(ev.strengths)}</ul>
+              </article>
+              <article>
+                <h4>보완점</h4>
+                <ul>${renderListItems(ev.improvements)}</ul>
+              </article>
+              <article>
+                <h4>놓친 키워드</h4>
+                <ul>${renderListItems(ev.missedKeywords)}</ul>
+              </article>
+            </div>
+            <div class="ai-suggested-answer">
+              <h4>개선 답변 예시</h4>
+              <p>${escapeHtml(ev.suggestedAnswer || "개선 답변 예시가 없습니다.")}</p>
+            </div>
+            <div class="ai-history-delete-row">
+              <button class="ai-history-delete-btn" type="button" data-delete-ai-report="${escapeHtml(report.id)}">기록 삭제</button>
+            </div>
+          </div>
+        </details>
+      `;
+    })
+    .join("");
+};
+
+const loadAiEvaluationReports = async ({ force = false } = {}) => {
+  const token = state.auth.session?.access_token;
+  if (!state.auth.user || !token) {
+    state.aiReports = [];
+    state.aiReportsLoaded = false;
+    renderAiEvaluationHistory();
+    return;
+  }
+  if (state.aiReportsLoading) return;
+  if (state.aiReportsLoaded && !force) {
+    renderAiEvaluationHistory();
+    return;
+  }
+
+  state.aiReportsLoading = true;
+  renderAiEvaluationHistory();
+  try {
+    const response = await fetch("/api/ai-reports", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) return;
+    const data = await response.json().catch(() => null);
+    if (data?.ok && Array.isArray(data.reports)) {
+      state.aiReports = data.reports;
+      state.aiReportsLoaded = true;
+    }
+  } catch (error) {
+    console.warn("AI reports load failed:", error);
+  } finally {
+    state.aiReportsLoading = false;
+    renderAiEvaluationHistory();
+  }
+};
+
+const deleteAiEvaluationReportItem = async (reportId) => {
+  const token = state.auth.session?.access_token;
+  if (!reportId || !state.auth.user || !token) return;
+  if (!window.confirm("이 AI 평가 기록을 삭제할까요?")) return;
+  try {
+    const response = await fetch(`/api/ai-reports?id=${encodeURIComponent(reportId)}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) return;
+    state.aiReports = state.aiReports.filter((item) => item.id !== reportId);
+    renderAiEvaluationHistory();
+  } catch (error) {
+    console.warn("AI report delete failed:", error);
+  }
 };
 
 const startAiEvaluations = async () => {
@@ -7192,12 +7426,14 @@ const startAiEvaluations = async () => {
       window.clearTimeout(analysisTimer);
       setAiEvaluationState(question.originalIndex, {
         status: "error",
+        code: error.code || "",
         message: error.message || "AI 채점 중 오류가 발생했습니다.",
       });
     }
   }
 
   state.aiEvaluating = false;
+  loadAiEvaluationReports({ force: true });
 };
 
 const renderListItems = (items = []) => {
@@ -7263,6 +7499,9 @@ const renderAiEvaluationBlock = (question, recording) => {
   }
 
   if (evaluation.status !== "complete") {
+    const upsellButton = evaluation.code === "INSUFFICIENT_CREDITS"
+      ? `<div class="ai-eval-upsell"><button class="black-button" type="button" data-open-entitlement-modal="AI 크레딧을 충전하고 모의면접 채점을 받아보세요.">AI 크레딧 충전하기</button></div>`
+      : "";
     return `
       <section class="ai-evaluation-panel status-${escapeHtml(evaluation.status)}">
         <div class="ai-evaluation-head">
@@ -7270,6 +7509,7 @@ const renderAiEvaluationBlock = (question, recording) => {
           <span>${escapeHtml(statusText)}</span>
         </div>
         <p>${escapeHtml(evaluation.message || "면접 종료 후 자동으로 AI 채점을 시작합니다.")}</p>
+        ${upsellButton}
       </section>
     `;
   }
@@ -8108,12 +8348,19 @@ const bindSetupControls = () => {
   $$(".interview-mode-card").forEach((card) => {
     card.addEventListener("click", () => {
       const mode = card.dataset.interviewMode || "standard";
-      if (mode === "ai" && !isAiAdminUnlocked()) {
-        showAiAdminModal();
+      if (mode === "ai" && !ensureAiInterviewAccess()) {
         return;
       }
       setInterviewMode(mode);
     });
+  });
+
+  elements.aiReportHistoryList?.addEventListener("click", (event) => {
+    const deleteBtn = event.target.closest("[data-delete-ai-report]");
+    if (!deleteBtn) return;
+    event.preventDefault();
+    event.stopPropagation();
+    deleteAiEvaluationReportItem(deleteBtn.dataset.deleteAiReport);
   });
 
   $$(".rigor-card").forEach((card) => {
@@ -8330,14 +8577,15 @@ const bindInterviewControls = () => {
   });
   elements.closeAuthButton.addEventListener("click", hideAuthModal);
   elements.closeEntitlementButton?.addEventListener("click", hideEntitlementModal);
-  elements.entitlementPlanGrid?.addEventListener("click", (event) => {
-    const card = event.target.closest("[data-select-plan]");
-    if (!card) return;
-    state.entitlement.selectedPlanId = card.dataset.selectPlan;
+  const handleSelectPlanClick = (event) => {
+    const target = event.target.closest("[data-select-plan]");
+    if (!target) return;
+    state.entitlement.selectedPlanId = target.dataset.selectPlan;
     renderPricingPlans();
-  });
+  };
+  elements.entitlementPlanGrid?.addEventListener("click", handleSelectPlanClick);
+  elements.entitlementCompareTable?.addEventListener("click", handleSelectPlanClick);
   elements.entitlementBuyButton?.addEventListener("click", handleEntitlementBuyClick);
-  elements.entitlementNotifyForm?.addEventListener("submit", submitEntitlementNotify);
   elements.couponRedeemForm?.addEventListener("submit", redeemCoupon);
   elements.entitlementLoginButton?.addEventListener("click", () => {
     hideEntitlementModal();

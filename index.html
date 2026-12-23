@@ -800,6 +800,7 @@
                 <div class="mode-chip-row">
                   <em>실시간 음성 인식</em>
                   <em>상세 피드백 리포트</em>
+                  <em class="ai-credit-pill" id="mockAiCreditBadge">로그인 시 무료 2회 체험</em>
                 </div>
               </button>
               <button class="interview-mode-card active" type="button" data-interview-mode="standard">
@@ -892,6 +893,17 @@
             <i data-lucide="arrow-right"></i>
           </button>
         </form>
+
+        <section class="mock-card ai-history-card" id="aiReportHistoryCard" hidden aria-labelledby="ai-history-title">
+          <div class="ai-history-head">
+            <div>
+              <h2 id="ai-history-title">최근 AI 평가 리포트</h2>
+              <p class="ai-history-sub">저장된 AI 모의면접 점수, 전사문, 피드백을 언제든 다시 볼 수 있습니다.</p>
+            </div>
+            <span class="ai-history-count" id="aiReportHistoryCount">0건</span>
+          </div>
+          <div class="ai-history-list" id="aiReportHistoryList"></div>
+        </section>
       </section>
 
       <section class="about-view app-view" id="aboutView" aria-labelledby="about-title">
@@ -1689,27 +1701,13 @@
 
         <div class="entitlement-plan-grid" id="entitlementPlanGrid" role="radiogroup" aria-label="이용권 선택"></div>
 
-        <ul class="entitlement-benefits">
-          <li><i data-lucide="check-circle-2"></i><span>전 직무 449개 전체 질문 · 40초 모범 답안 무제한 열람</span></li>
-          <li><i data-lucide="check-circle-2"></i><span>2분 심화 스크립트 &amp; 인성 권장·피해야할 답변 전체 공개</span></li>
-          <li><i data-lucide="check-circle-2"></i><span>MY 면접 세트 무제한 생성 &amp; 면접장용 PDF 내보내기</span></li>
-          <li><i data-lucide="check-circle-2"></i><span>AI 모의면접 크레딧 포함 (오픈 시 즉시 사용 가능)</span></li>
-        </ul>
+        <div class="entitlement-compare-wrap" id="entitlementCompareTable"></div>
 
         <button class="black-button entitlement-buy-button" id="entitlementBuyButton" type="button">
           <span>30일 패스 14,900원 구매하기</span>
           <i data-lucide="arrow-right"></i>
         </button>
         <p class="entitlement-trust-note">1회 결제 · 자동결제 없음 · 쿠폰 입력 즉시 해금</p>
-
-        <div class="entitlement-notify-box" id="entitlementNotifyBox" hidden>
-          <strong>결제 페이지 오픈 직후 얼리버드 링크를 먼저 보내드릴게요.</strong>
-          <form class="entitlement-notify-form" id="entitlementNotifyForm">
-            <input id="entitlementNotifyEmail" type="email" maxlength="254" placeholder="안내받을 이메일 입력" autocomplete="email" />
-            <button class="black-button" type="submit">알림 신청</button>
-          </form>
-          <p class="entitlement-notify-status" id="entitlementNotifyStatus" aria-live="polite"></p>
-        </div>
 
         <details class="coupon-details" id="couponRedeemDetails">
           <summary>이미 쿠폰 코드가 있으신가요? 등록하기</summary>
