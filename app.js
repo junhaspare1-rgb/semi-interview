@@ -1294,12 +1294,12 @@ const updateAnswerPacingUi = () => {
     elements.answerElapsedLabel.textContent = formatTime(elapsedSec);
   }
   if (elements.answerPacingHint) {
-    if (elapsedSec <= 40) {
-      elements.answerPacingHint.textContent = "0~40초 · 결론부터 두괄식으로 꺼내 보세요";
-    } else if (elapsedSec <= 90) {
-      elements.answerPacingHint.textContent = "40~90초 · 원리·변수·근거를 이어가세요";
+    if (pct <= 33) {
+      elements.answerPacingHint.textContent = "결론부터 두괄식으로 꺼내 보세요";
+    } else if (pct <= 75) {
+      elements.answerPacingHint.textContent = "원리·변수·근거를 이어가세요";
     } else {
-      elements.answerPacingHint.textContent = "90~120초 · 현장 관점으로 깔끔하게 마무리하세요";
+      elements.answerPacingHint.textContent = "현장 관점으로 깔끔하게 마무리하세요";
     }
   }
 };

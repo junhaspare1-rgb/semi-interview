@@ -66,7 +66,7 @@
     <script src="data/pricing-config.js?v=20260519-pricing-v3" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
-    <script src="app.js?v=20261225-dualcheck" defer></script>
+    <script src="app.js?v=20261225-pacing" defer></script>
   </head>
   <body>
     <header class="top-nav">
@@ -1167,7 +1167,7 @@
               </p>
               <div class="answer-pacing-bar" id="answerPacingBar" hidden>
                 <div class="answer-pacing-head">
-                  <span id="answerPacingHint">0~40초: 결론부터 두괄식으로 말해보세요</span>
+                  <span id="answerPacingHint">결론부터 두괄식으로 꺼내 보세요</span>
                   <span id="answerElapsedLabel">00:00</span>
                 </div>
                 <div class="answer-pacing-track" aria-hidden="true">
@@ -1176,9 +1176,9 @@
                   <span class="pacing-marker" style="left: 75%;"></span>
                 </div>
                 <div class="pacing-zones" aria-hidden="true">
-                  <span>0~40초 결론</span>
-                  <span>40~90초 원리·근거</span>
-                  <span>90~120초 마무리</span>
+                  <span>결론 (두괄식)</span>
+                  <span>원리 · 근거</span>
+                  <span>마무리</span>
                 </div>
               </div>
             </div>
