@@ -3300,18 +3300,34 @@ const startMicMeter = (stream) => {
 
   stopMicMeter();
   const audioContext = new AudioContextClass();
+  if (audioContext.state === "suspended") {
+    audioContext.resume().catch(() => {});
+  }
   state.micAudioContext = audioContext;
   const source = audioContext.createMediaStreamSource(new MediaStream([audioTrack]));
   const analyser = audioContext.createAnalyser();
+  analyser.fftSize = 512;
+  analyser.smoothingTimeConstant = 0.72;
   const data = new Uint8Array(analyser.frequencyBinCount);
-  analyser.fftSize = 256;
   source.connect(analyser);
+
+  const VOICE_BANDS = [
+    [1, 2], [2, 3], [3, 4], [4, 6],
+    [6, 8], [8, 11], [11, 14], [14, 18],
+    [18, 23], [23, 29], [29, 36], [36, 44],
+  ];
+  const BAR_ORDER = [11, 9, 7, 5, 3, 1, 0, 2, 4, 6, 8, 10];
 
   const tick = () => {
     if (audioTrack.readyState !== "live" || state.micAudioContext !== audioContext) return;
     analyser.getByteFrequencyData(data);
-    const average = data.reduce((sum, value) => sum + value, 0) / data.length;
-    const level = Math.min(100, Math.round(average * 1.6));
+    let voiceSum = 0;
+    const voiceEnd = Math.min(data.length - 1, 44);
+    for (let bin = 1; bin <= voiceEnd; bin += 1) {
+      voiceSum += data[bin] || 0;
+    }
+    const voiceAvg = voiceEnd >= 1 ? voiceSum / voiceEnd : 0;
+    const level = Math.min(100, Math.round((voiceAvg / 255) * 145));
     if (elements.micLevel) {
       elements.micLevel.style.width = `${level}%`;
     }
@@ -3323,10 +3339,19 @@ const startMicMeter = (stream) => {
     }
     if (elements.interviewMicBars && state.phase === "answer") {
       const bars = elements.interviewMicBars.querySelectorAll("span");
-      const step = Math.max(1, Math.floor(data.length / (bars.length || 1)));
       bars.forEach((bar, i) => {
-        const val = data[Math.min(data.length - 1, i * step)] || 0;
-        const h = Math.max(16, Math.min(100, Math.round((val / 255) * 145)));
+        const bandIndex = BAR_ORDER[i % BAR_ORDER.length];
+        const [start, end] = VOICE_BANDS[bandIndex];
+        let bandSum = 0;
+        let bandCount = 0;
+        for (let bin = start; bin < end && bin < data.length; bin += 1) {
+          bandSum += data[bin] || 0;
+          bandCount += 1;
+        }
+        const bandVal = bandCount ? bandSum / bandCount : 0;
+        const centerWeight = 0.55 + 0.45 * (1 - Math.abs(i - 5.5) / 5.5);
+        const combined = bandVal * 0.72 + voiceAvg * 0.42 * centerWeight;
+        const h = Math.max(16, Math.min(100, Math.round((combined / 255) * 145)));
         bar.style.height = `${h}%`;
       });
       if (level <= 4) {
