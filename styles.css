@@ -55,6 +55,9 @@ button {
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   width: fit-content;
   border: 0;
   padding: 0;
@@ -67,7 +70,20 @@ button {
   white-space: nowrap;
 }
 
-.brand span {
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  flex: 0 0 auto;
+  display: block;
+}
+
+.brand .brand-wordmark {
+  color: var(--ink);
+}
+
+.brand .brand-wordmark span,
+.brand > span:not(.brand-wordmark) {
   color: var(--blue);
 }
 
@@ -8983,7 +8999,14 @@ input[type="number"] {
   }
 
   .brand {
+    gap: 7px;
     font-size: 21px;
+  }
+
+  .brand-mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
   }
 
   .main-nav {
