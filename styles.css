@@ -6960,21 +6960,59 @@ input[type="number"] {
   font-weight: 700;
 }
 
-.mock-setup > .start-button {
+.mock-setup > .start-action-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
   justify-self: center;
-  width: min(360px, 100%);
-  height: 60px;
+  width: min(560px, 100%);
   margin-top: 10px;
-  border-radius: 14px;
-  background: #111827;
-  color: #ffffff;
-  font-size: 21px;
 }
 
-.mock-setup > .start-button:disabled {
-  background: #111827;
-  color: #64748b;
-  opacity: 0.92;
+.start-action-group .start-button {
+  width: 100%;
+  height: 60px;
+  border-radius: 14px;
+  font-size: 19px;
+  gap: 10px;
+  transition: transform 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.start-action-group .start-button-video {
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.18);
+}
+
+.start-action-group .start-button-video:hover:not(:disabled) {
+  background: #020617;
+  transform: translateY(-1px);
+}
+
+.start-action-group .start-button-audio {
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 10px 22px rgba(37, 99, 235, 0.22);
+}
+
+.start-action-group .start-button-audio:hover:not(:disabled) {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+.start-action-group .start-button:disabled {
+  background: #94a3b8;
+  color: #f1f5f9;
+  box-shadow: none;
+  opacity: 0.88;
+}
+
+.start-availability-note {
+  margin: -4px 0 0;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #b91c1c;
 }
 
 .device-check-view {
@@ -7034,6 +7072,7 @@ input[type="number"] {
 }
 
 .camera-check-card,
+.audio-check-card,
 .device-check-item {
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -7041,12 +7080,76 @@ input[type="number"] {
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
 }
 
-.camera-check-card {
+.camera-check-card,
+.audio-check-card {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 10px;
   min-height: 0;
   padding: 14px;
+}
+
+.camera-check-card[hidden],
+.audio-check-card[hidden],
+.check-list span[hidden] {
+  display: none !important;
+}
+
+.device-toggle-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.device-toggle-btn {
+  min-height: 46px;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.device-toggle-btn.is-active {
+  border-color: #16a34a;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.device-toggle-btn.is-active:hover {
+  border-color: #15803d;
+  background: #dcfce7;
+}
+
+.audio-check-stage {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  min-height: 300px;
+  padding: 32px 24px;
+  border-radius: var(--radius);
+  background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 75%);
+  color: #f8fafc;
+  text-align: center;
+}
+
+.audio-check-stage strong {
+  font-size: 20px;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.audio-check-stage p {
+  margin: 0;
+  max-width: 340px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #cbd5e1;
+  word-break: keep-all;
+}
+
+.audio-mic-toggle-btn {
+  width: 100%;
 }
 
 .camera-check-frame {
@@ -7237,6 +7340,10 @@ input[type="number"] {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+}
+
+.check-list.audio-only {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .check-list span {
@@ -9479,18 +9586,20 @@ input[type="number"] {
     font-size: 11px;
   }
 
-  .mock-setup > .start-button {
+  .mock-setup > .start-action-group {
+    grid-template-columns: 1fr;
     width: 100%;
+    gap: 10px;
+    margin-top: 2px;
   }
 
-  .mock-setup > .start-button {
-    height: 46px;
-    margin-top: 2px;
+  .start-action-group .start-button {
+    height: 48px;
     border-radius: 10px;
     font-size: 16px;
   }
 
-  .mock-setup > .start-button svg {
+  .start-action-group .start-button svg {
     width: 18px;
     height: 18px;
   }
@@ -9979,9 +10088,30 @@ input[type="number"] {
     gap: 8px;
   }
 
-  .camera-check-card {
+  .camera-check-card,
+  .audio-check-card {
     gap: 8px;
     padding: 8px;
+  }
+
+  .audio-check-stage {
+    min-height: 0;
+    height: clamp(240px, 54vw, 310px);
+    padding: 24px 16px;
+    gap: 12px;
+  }
+
+  .audio-check-stage strong {
+    font-size: 17px;
+  }
+
+  .audio-check-stage p {
+    font-size: 13px;
+  }
+
+  .device-toggle-btn {
+    min-height: 42px;
+    font-size: 14px;
   }
 
   .camera-check-frame {

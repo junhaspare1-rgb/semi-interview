@@ -459,7 +459,6 @@ const cacheElements = () => {
     "entitlementCompareTable",
     "entitlementBuyButton",
     "mockAiCreditBadge",
-    "captureModeGroup",
     "interviewTtsButton",
     "answerPacingBar",
     "answerPacingHint",
@@ -580,18 +579,29 @@ const cacheElements = () => {
     "targetRole",
     "prepTime",
     "answerTime",
-    "startInterview",
+    "startVideoInterview",
+    "startAudioInterview",
+    "startAvailabilityNote",
+    "checkModeBadge",
+    "checkViewHeading",
+    "cameraCheckCard",
+    "audioCheckCard",
     "cameraCheckPreview",
     "cameraCheckPlaceholder",
     "checkCameraButton",
+    "checkMicButton",
+    "checkAudioMicButton",
+    "checkVoiceMicPulse",
+    "checkMicBars",
+    "audioCheckStageTitle",
+    "audioCheckStageHint",
     "enterInterviewButton",
     "micStatus",
     "micLevel",
     "speakerStatus",
     "speakerTestButton",
-    "recordingModeNotice",
-    "recordingModeOn",
-    "recordingModeOff",
+    "checkEntryDescription",
+    "checkStatusList",
     "cameraCheckState",
     "micCheckState",
     "speakerCheckState",
@@ -1125,6 +1135,13 @@ const setView = (view, options = {}) => {
   if (nextView === "my-interview") {
     renderMyInterview();
   }
+  if (nextView === "check") {
+    syncCheckViewMode();
+    syncDeviceToggleButtons();
+  }
+  if (nextView !== "check" && nextView !== "interview") {
+    stopInterviewMediaStreams();
+  }
   if (updateRoute) {
     updateAppRoute(nextView, { replace: replaceRoute });
   }
@@ -1226,8 +1243,12 @@ const stopInterviewMediaStreams = () => {
     elements.interviewSilentWarning.hidden = true;
   }
   elements.voiceMicPulse?.classList.remove("is-live");
+  elements.checkVoiceMicPulse?.classList.remove("is-live");
   elements.interviewMicBars?.querySelectorAll("span").forEach((bar) => {
     bar.style.height = "18%";
+  });
+  elements.checkMicBars?.querySelectorAll("span").forEach((bar) => {
+    bar.style.height = "16%";
   });
   state.cameraStream?.getTracks().forEach((track) => track.stop());
   state.audioStream?.getTracks().forEach((track) => track.stop());
@@ -1239,11 +1260,20 @@ const stopInterviewMediaStreams = () => {
   if (elements.cameraCheckPreview) {
     elements.cameraCheckPreview.srcObject = null;
   }
+  if (elements.micLevel) {
+    elements.micLevel.style.width = "0%";
+  }
+  if (elements.micStatus) {
+    elements.micStatus.textContent = "마이크를 켜고 말을 해보면 입력 레벨이 움직입니다.";
+  }
+  resetCheckBadge(elements.cameraCheckState, "카메라 대기");
+  resetCheckBadge(elements.micCheckState, "마이크 대기");
   elements.webcamPanel?.classList.remove("camera-on", "recording", "voice-only");
   elements.cameraCheckFrame?.classList.remove("camera-on");
   if (elements.recordingBadge) {
     elements.recordingBadge.textContent = "대기중";
   }
+  syncDeviceToggleButtons();
 };
 
 const updateAnswerPacingUi = () => {
@@ -1376,46 +1406,83 @@ const syncStartAvailability = () => {
   const isAiMode = getSelectedInterviewMode() === "ai";
   const requiredQuestionCount = isAiMode ? AI_INTERVIEW_CONFIG.questionCount : 1;
   const isAvailable = role.enabled && availableQuestionCount >= requiredQuestionCount;
-  const label = elements.startInterview.querySelector("span");
-  elements.startInterview.disabled = !isAvailable;
-  elements.startInterview.setAttribute("aria-disabled", String(!isAvailable));
-  label.textContent =
-    role.enabled
-      ? isAvailable
+  const videoBtn = elements.startVideoInterview;
+  const audioBtn = elements.startAudioInterview;
+
+  [videoBtn, audioBtn].forEach((btn) => {
+    if (!btn) return;
+    btn.disabled = !isAvailable;
+    btn.setAttribute("aria-disabled", String(!isAvailable));
+  });
+
+  if (videoBtn?.querySelector("span")) {
+    videoBtn.querySelector("span").textContent = "영상 면접 시작";
+  }
+  if (audioBtn?.querySelector("span")) {
+    audioBtn.querySelector("span").textContent = "음성 면접 시작";
+  }
+  if (elements.startAvailabilityNote) {
+    if (isAvailable) {
+      elements.startAvailabilityNote.hidden = true;
+      elements.startAvailabilityNote.textContent = "";
+    } else {
+      elements.startAvailabilityNote.hidden = false;
+      elements.startAvailabilityNote.textContent = role.enabled
         ? isAiMode
-          ? "AI 모의면접 시작"
-          : "모의 면접 시작"
-        : isAiMode
-          ? "AI 모의면접은 최소 1문항이 필요합니다"
-          : "출제 가능한 문항이 없습니다"
-      : "준비중인 직무입니다";
+          ? "AI 모의면접은 최소 1문항이 필요합니다."
+          : "출제 가능한 문항이 없습니다."
+        : "준비중인 직무입니다.";
+    }
+  }
+};
+
+const syncCheckViewMode = () => {
+  const isAudioOnly = state.captureMode !== "video";
+  elements.checkView?.classList.toggle("check-mode-audio", isAudioOnly);
+  if (elements.cameraCheckCard) {
+    elements.cameraCheckCard.hidden = isAudioOnly;
+  }
+  if (elements.audioCheckCard) {
+    elements.audioCheckCard.hidden = !isAudioOnly;
+  }
+  if (elements.checkModeBadge) {
+    elements.checkModeBadge.textContent = isAudioOnly ? "음성 면접 환경 체크" : "영상 면접 환경 체크";
+  }
+  if (elements.checkViewHeading) {
+    elements.checkViewHeading.textContent = isAudioOnly
+      ? "마이크와 스피커를 확인하세요."
+      : "카메라, 마이크, 스피커를 확인하세요.";
+  }
+  if (elements.checkEntryDescription) {
+    elements.checkEntryDescription.textContent = isAudioOnly
+      ? "마이크 입력과 스피커 출력을 확인한 뒤 면접에 입장하세요."
+      : "카메라 구도, 마이크 입력, 스피커 출력을 확인한 뒤 면접에 입장하세요.";
+  }
+  if (elements.cameraCheckState) {
+    elements.cameraCheckState.hidden = isAudioOnly;
+  }
+  elements.checkStatusList?.classList.toggle("audio-only", isAudioOnly);
+  if (isAudioOnly && hasLiveVideoTrack()) {
+    stopCameraVideo();
+  }
 };
 
 const setCaptureMode = (mode) => {
   state.captureMode = mode === "video" ? "video" : "audio";
-  $$("[data-capture-mode]").forEach((btn) => {
-    const active = btn.dataset.captureMode === state.captureMode;
-    btn.classList.toggle("active", active);
-    btn.setAttribute("aria-pressed", String(active));
-  });
   setRecordingMode(state.captureMode === "video");
 };
 
 const setRecordingMode = (enabled) => {
   state.recordingEnabled = enabled;
-  elements.recordingModeOn.classList.toggle("active", enabled);
-  elements.recordingModeOff.classList.toggle("active", !enabled);
-  elements.recordingModeOn.setAttribute("aria-pressed", String(enabled));
-  elements.recordingModeOff.setAttribute("aria-pressed", String(!enabled));
-  elements.recordingModeOff.disabled = false;
-  elements.recordingModeNotice.textContent = enabled
-    ? "영상과 음성을 함께 녹화해 표정·시선까지 복기합니다."
-    : "웹캠 없이 음성만 녹음합니다. 빠르고 부담 없이 말하기 연습을 할 수 있어요.";
+  state.captureMode = enabled ? "video" : "audio";
   elements.voiceStagePanel && (elements.voiceStagePanel.hidden = enabled);
   elements.webcamPanel?.classList.toggle("voice-only", !enabled);
-  elements.cameraPlaceholder.innerHTML = enabled
-    ? '<i data-lucide="video"></i><strong>사용자 웹캠 화면</strong><span>녹화 모드에서는 답변 시간이 시작되면 자동으로 녹화됩니다.</span>'
-    : '<i data-lucide="mic"></i><strong>음성 녹음 모드</strong><span>영상은 저장하지 않고 답변 음성만 녹음합니다.</span>';
+  if (elements.cameraPlaceholder) {
+    elements.cameraPlaceholder.innerHTML = enabled
+      ? '<i data-lucide="video"></i><strong>사용자 웹캠 화면</strong><span>녹화 모드에서는 답변 시간이 시작되면 자동으로 녹화됩니다.</span>'
+      : '<i data-lucide="mic"></i><strong>음성 녹음 모드</strong><span>영상은 저장하지 않고 답변 음성만 녹음합니다.</span>';
+  }
+  syncCheckViewMode();
   renderIcons();
 };
 
@@ -1478,7 +1545,7 @@ const ensureAiInterviewAccess = () => {
 };
 
 const startInterview = () => {
-  if (elements.startInterview.disabled) return;
+  if (elements.startVideoInterview?.disabled && elements.startAudioInterview?.disabled) return;
   readConfig();
   if (state.interviewMode === "standard") {
     state.aiEvaluationConsent = false;
@@ -1490,7 +1557,7 @@ const startInterview = () => {
     showStartEnvironmentModal();
     return;
   }
-  setRecordingMode(state.interviewMode === "ai" ? state.captureMode === "video" : state.recordingEnabled);
+  setRecordingMode(state.captureMode === "video");
   trackEvent("mock_interview_start", {
     interview_mode: state.interviewMode,
     question_count: state.config.questionCount,
@@ -1501,10 +1568,6 @@ const startInterview = () => {
     recording_enabled: state.recordingEnabled ? 1 : 0,
   });
   resetForInterview(buildQuestionSet(state.config.questionCount, state.config.role));
-  if (state.interviewMode === "ai" && !state.recordingEnabled) {
-    enterInterview();
-    return;
-  }
   setView("check");
 };
 
@@ -1562,7 +1625,7 @@ const showStartEnvironmentModal = (options = {}) => {
     : [];
   const hasCustomSession = customQuestionKeys.length > 0 || directSessionQuestions.length > 0;
   const mode = hasPracticeTarget || hasCustomSession ? "standard" : getSelectedInterviewMode();
-  if (!hasPracticeTarget && !hasCustomSession && elements.startInterview.disabled) return;
+  if (!hasPracticeTarget && !hasCustomSession && elements.startVideoInterview?.disabled && elements.startAudioInterview?.disabled) return;
   state.pendingPracticeIndex = hasPracticeTarget ? options.practiceIndex : null;
   state.pendingSessionQuestionKeys = hasCustomSession ? customQuestionKeys : [];
   state.pendingSessionQuestions = hasCustomSession ? directSessionQuestions : [];
@@ -1656,7 +1719,7 @@ const confirmStartEnvironment = () => {
 
 const enterInterview = () => {
   if (state.recordingEnabled) {
-    ensureCamera().catch(() => {});
+    ensureCombinedVideoAudioStream().catch(() => {});
   } else {
     ensureAudioStream().catch(() => {});
   }
@@ -3085,7 +3148,9 @@ const handleHelpBackdropClick = (event) => {
   hideHelpModal();
 
   const underlyingElement = document.elementFromPoint(clientX, clientY);
-  if (underlyingElement?.closest("#startInterview") && !elements.startInterview.disabled) {
+  const clickedStartBtn = underlyingElement?.closest("#startVideoInterview, #startAudioInterview");
+  if (clickedStartBtn && !clickedStartBtn.disabled) {
+    setCaptureMode(clickedStartBtn.dataset.startCapture || "audio");
     showStartEnvironmentModal();
   }
 };
@@ -3289,8 +3354,45 @@ const submitLandingWaitlist = async (event) => {
 };
 
 const markReady = (element, text) => {
+  if (!element) return;
   element.textContent = text;
   element.classList.add("ready");
+};
+
+const resetCheckBadge = (element, text) => {
+  if (!element) return;
+  element.textContent = text;
+  element.classList.remove("ready");
+};
+
+const hasLiveVideoTrack = () => Boolean(state.cameraStream?.getVideoTracks().some((track) => track.readyState === "live"));
+const hasLiveAudioTrack = () => Boolean(state.audioStream?.getAudioTracks().some((track) => track.readyState === "live"));
+
+const syncDeviceToggleButtons = () => {
+  const hasVideo = hasLiveVideoTrack();
+  const hasAudio = hasLiveAudioTrack();
+
+  if (elements.checkCameraButton) {
+    elements.checkCameraButton.classList.toggle("is-active", hasVideo);
+    elements.checkCameraButton.setAttribute("aria-pressed", String(hasVideo));
+    const label = elements.checkCameraButton.querySelector("span");
+    if (label) label.textContent = hasVideo ? "카메라 켜짐" : "카메라 켜기";
+  }
+
+  [elements.checkMicButton, elements.checkAudioMicButton].forEach((btn) => {
+    if (!btn) return;
+    btn.classList.toggle("is-active", hasAudio);
+    btn.setAttribute("aria-pressed", String(hasAudio));
+    const label = btn.querySelector("span");
+    if (label) label.textContent = hasAudio ? "마이크 켜짐" : "마이크 켜기";
+  });
+
+  elements.checkVoiceMicPulse?.classList.toggle("is-live", hasAudio);
+  if (elements.audioCheckStageTitle) {
+    elements.audioCheckStageTitle.textContent = hasAudio
+      ? "마이크가 연결되었어요"
+      : "마이크를 켜고 한두 문장 말해보세요";
+  }
 };
 
 const startMicMeter = (stream) => {
@@ -3337,33 +3439,44 @@ const startMicMeter = (stream) => {
     if (level > 6) {
       markReady(elements.micCheckState, "마이크 감지");
     }
-    if (elements.interviewMicBars && state.phase === "answer") {
-      const bars = elements.interviewMicBars.querySelectorAll("span");
-      bars.forEach((bar, i) => {
-        const bandIndex = BAR_ORDER[i % BAR_ORDER.length];
-        const [start, end] = VOICE_BANDS[bandIndex];
-        let bandSum = 0;
-        let bandCount = 0;
-        for (let bin = start; bin < end && bin < data.length; bin += 1) {
-          bandSum += data[bin] || 0;
-          bandCount += 1;
+    const shouldDriveInterviewBars = elements.interviewMicBars && state.phase === "answer";
+    const shouldDriveCheckBars = elements.checkMicBars && elements.checkView?.classList.contains("active");
+    if (shouldDriveInterviewBars || shouldDriveCheckBars) {
+      const updateBars = (container) => {
+        if (!container) return;
+        const bars = container.querySelectorAll("span");
+        bars.forEach((bar, i) => {
+          const bandIndex = BAR_ORDER[i % BAR_ORDER.length];
+          const [start, end] = VOICE_BANDS[bandIndex];
+          let bandSum = 0;
+          let bandCount = 0;
+          for (let bin = start; bin < end && bin < data.length; bin += 1) {
+            bandSum += data[bin] || 0;
+            bandCount += 1;
+          }
+          const bandVal = bandCount ? bandSum / bandCount : 0;
+          const centerWeight = 0.55 + 0.45 * (1 - Math.abs(i - 5.5) / 5.5);
+          const combined = bandVal * 0.72 + voiceAvg * 0.42 * centerWeight;
+          const h = Math.max(16, Math.min(100, Math.round((combined / 255) * 145)));
+          bar.style.height = `${h}%`;
+        });
+      };
+      if (shouldDriveInterviewBars) {
+        updateBars(elements.interviewMicBars);
+        if (level <= 4) {
+          state.interviewSilentTicks += 1;
+          if (state.interviewSilentTicks > 360 && elements.interviewSilentWarning) {
+            elements.interviewSilentWarning.hidden = false;
+          }
+        } else {
+          state.interviewSilentTicks = 0;
+          if (elements.interviewSilentWarning) {
+            elements.interviewSilentWarning.hidden = true;
+          }
         }
-        const bandVal = bandCount ? bandSum / bandCount : 0;
-        const centerWeight = 0.55 + 0.45 * (1 - Math.abs(i - 5.5) / 5.5);
-        const combined = bandVal * 0.72 + voiceAvg * 0.42 * centerWeight;
-        const h = Math.max(16, Math.min(100, Math.round((combined / 255) * 145)));
-        bar.style.height = `${h}%`;
-      });
-      if (level <= 4) {
-        state.interviewSilentTicks += 1;
-        if (state.interviewSilentTicks > 360 && elements.interviewSilentWarning) {
-          elements.interviewSilentWarning.hidden = false;
-        }
-      } else {
-        state.interviewSilentTicks = 0;
-        if (elements.interviewSilentWarning) {
-          elements.interviewSilentWarning.hidden = true;
-        }
+      }
+      if (shouldDriveCheckBars) {
+        updateBars(elements.checkMicBars);
       }
     }
     state.micAnimationId = requestAnimationFrame(tick);
@@ -3371,39 +3484,60 @@ const startMicMeter = (stream) => {
   tick();
 };
 
-const ensureCamera = async () => {
-  if (state.cameraStream?.getTracks().some((track) => track.readyState === "live")) return state.cameraStream;
+const ensureCameraVideo = async () => {
+  if (hasLiveVideoTrack()) return state.cameraStream;
   state.cameraStream = null;
 
   try {
-    state.cameraStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-    elements.cameraPreview.srcObject = state.cameraStream;
-    elements.cameraCheckPreview.srcObject = state.cameraStream;
-    elements.webcamPanel.classList.add("camera-on");
-    elements.cameraCheckFrame.classList.add("camera-on");
-    elements.checkCameraButton.querySelector("span").textContent = "카메라/마이크 켜짐";
+    state.cameraStream = await navigator.mediaDevices.getUserMedia({ video: true });
+    if (elements.cameraPreview) elements.cameraPreview.srcObject = state.cameraStream;
+    if (elements.cameraCheckPreview) elements.cameraCheckPreview.srcObject = state.cameraStream;
+    elements.webcamPanel?.classList.add("camera-on");
+    elements.cameraCheckFrame?.classList.add("camera-on");
     markReady(elements.cameraCheckState, "카메라 정상");
-    startMicMeter(state.cameraStream);
+    syncDeviceToggleButtons();
     return state.cameraStream;
   } catch (error) {
-    elements.cameraPlaceholder.innerHTML =
-      "<strong>카메라 접근이 필요합니다</strong><span>브라우저 권한을 허용하면 녹화 복기 기능을 사용할 수 있습니다.</span>";
-    elements.cameraCheckPlaceholder.innerHTML =
-      "<strong>카메라 접근이 필요합니다</strong><span>브라우저 권한을 허용한 뒤 다시 시도해주세요.</span>";
+    if (elements.cameraPlaceholder) {
+      elements.cameraPlaceholder.innerHTML =
+        "<strong>카메라 접근이 필요합니다</strong><span>브라우저 권한을 허용하면 영상 녹화 복기 기능을 사용할 수 있습니다.</span>";
+    }
+    if (elements.cameraCheckPlaceholder) {
+      elements.cameraCheckPlaceholder.innerHTML =
+        "<strong>카메라 접근이 필요합니다</strong><span>브라우저 권한을 허용한 뒤 다시 시도해주세요.</span>";
+    }
+    syncDeviceToggleButtons();
     renderIcons();
     throw error;
   }
 };
 
-const ensureAudioStream = async () => {
-  const cameraAudioTracks = state.cameraStream?.getAudioTracks().filter((track) => track.readyState === "live") || [];
-  if (cameraAudioTracks.length) {
-    return new MediaStream(cameraAudioTracks);
-  }
+const stopCameraVideo = () => {
+  state.cameraStream?.getTracks().forEach((track) => track.stop());
+  state.cameraStream = null;
+  if (elements.cameraPreview) elements.cameraPreview.srcObject = null;
+  if (elements.cameraCheckPreview) elements.cameraCheckPreview.srcObject = null;
+  elements.webcamPanel?.classList.remove("camera-on");
+  elements.cameraCheckFrame?.classList.remove("camera-on");
+  resetCheckBadge(elements.cameraCheckState, "카메라 대기");
+  syncDeviceToggleButtons();
+};
 
-  if (state.audioStream?.getAudioTracks().some((track) => track.readyState === "live")) {
+const toggleCameraDevice = async () => {
+  if (hasLiveVideoTrack()) {
+    stopCameraVideo();
+    return;
+  }
+  await ensureCameraVideo();
+};
+
+const ensureAudioStream = async () => {
+  if (hasLiveAudioTrack()) {
+    startMicMeter(state.audioStream);
+    syncDeviceToggleButtons();
     return state.audioStream;
   }
+  state.audioStream = null;
 
   try {
     state.audioStream = await navigator.mediaDevices.getUserMedia({
@@ -3415,15 +3549,57 @@ const ensureAudioStream = async () => {
     });
     markReady(elements.micCheckState, "마이크 감지");
     startMicMeter(state.audioStream);
+    syncDeviceToggleButtons();
     return state.audioStream;
   } catch (error) {
-    elements.cameraPlaceholder.innerHTML =
-      "<strong>마이크 접근이 필요합니다</strong><span>브라우저 권한을 허용하면 음성 복기 기능을 사용할 수 있습니다.</span>";
-    elements.cameraCheckPlaceholder.innerHTML =
-      "<strong>마이크 접근이 필요합니다</strong><span>브라우저 권한을 허용한 뒤 다시 시도해주세요.</span>";
+    if (elements.cameraPlaceholder) {
+      elements.cameraPlaceholder.innerHTML =
+        "<strong>마이크 접근이 필요합니다</strong><span>브라우저 권한을 허용하면 음성 복기 기능을 사용할 수 있습니다.</span>";
+    }
+    if (elements.audioCheckStageTitle) {
+      elements.audioCheckStageTitle.textContent = "마이크 접근 권한이 필요합니다";
+    }
+    if (elements.micStatus) {
+      elements.micStatus.textContent = "브라우저 권한을 허용한 뒤 다시 시도해주세요.";
+    }
+    syncDeviceToggleButtons();
     renderIcons();
     throw error;
   }
+};
+
+const stopAudioStream = () => {
+  stopMicMeter();
+  state.audioStream?.getTracks().forEach((track) => track.stop());
+  state.audioStream = null;
+  if (elements.micLevel) elements.micLevel.style.width = "0%";
+  if (elements.micStatus) {
+    elements.micStatus.textContent = "마이크를 켜고 말을 해보면 입력 레벨이 움직입니다.";
+  }
+  elements.checkMicBars?.querySelectorAll("span").forEach((bar) => {
+    bar.style.height = "16%";
+  });
+  elements.interviewMicBars?.querySelectorAll("span").forEach((bar) => {
+    bar.style.height = "16%";
+  });
+  resetCheckBadge(elements.micCheckState, "마이크 대기");
+  syncDeviceToggleButtons();
+};
+
+const toggleMicDevice = async () => {
+  if (hasLiveAudioTrack()) {
+    stopAudioStream();
+    return;
+  }
+  await ensureAudioStream();
+};
+
+const ensureCombinedVideoAudioStream = async () => {
+  const videoStream = await ensureCameraVideo();
+  const audioStream = await ensureAudioStream();
+  const videoTracks = videoStream?.getVideoTracks().filter((track) => track.readyState === "live") || [];
+  const audioTracks = audioStream?.getAudioTracks().filter((track) => track.readyState === "live") || [];
+  return new MediaStream([...videoTracks, ...audioTracks]);
 };
 
 const playSpeakerTest = () => {
@@ -3481,7 +3657,7 @@ const startAudioRecorder = (stream) => {
 
 const startRecording = async () => {
   const shouldRecordVideo = state.recordingEnabled;
-  const stream = shouldRecordVideo ? await ensureCamera() : await ensureAudioStream();
+  const stream = shouldRecordVideo ? await ensureCombinedVideoAudioStream() : await ensureAudioStream();
   if (state.recorder?.state === "recording" || state.audioRecorder?.state === "recording") return;
 
   const question = currentQuestion();
@@ -8940,12 +9116,6 @@ const bindSetupControls = () => {
     });
   });
 
-  elements.captureModeGroup?.addEventListener("click", (event) => {
-    const btn = event.target.closest("[data-capture-mode]");
-    if (!btn) return;
-    setCaptureMode(btn.dataset.captureMode);
-  });
-
   elements.interviewTtsButton?.addEventListener("click", speakCurrentQuestion);
 
   elements.aiReportHistoryList?.addEventListener("click", (event) => {
@@ -8965,7 +9135,16 @@ const bindSetupControls = () => {
   });
 
   elements.targetRole.addEventListener("change", syncStartAvailability);
-  elements.startInterview.addEventListener("click", showStartEnvironmentModal);
+  elements.startVideoInterview?.addEventListener("click", () => {
+    if (elements.startVideoInterview.disabled) return;
+    setCaptureMode("video");
+    showStartEnvironmentModal();
+  });
+  elements.startAudioInterview?.addEventListener("click", () => {
+    if (elements.startAudioInterview.disabled) return;
+    setCaptureMode("audio");
+    showStartEnvironmentModal();
+  });
   syncInterviewModeUi();
 };
 
@@ -9024,14 +9203,18 @@ const bindInterviewControls = () => {
     item.addEventListener("mouseleave", () => item.classList.remove("submenu-dismissed"));
   });
 
-  elements.checkCameraButton.addEventListener("click", () => {
-    ensureCamera().catch(() => {});
+  elements.checkCameraButton?.addEventListener("click", () => {
+    toggleCameraDevice().catch(() => {});
+  });
+  elements.checkMicButton?.addEventListener("click", () => {
+    toggleMicDevice().catch(() => {});
+  });
+  elements.checkAudioMicButton?.addEventListener("click", () => {
+    toggleMicDevice().catch(() => {});
   });
 
   elements.speakerTestButton.addEventListener("click", playSpeakerTest);
   elements.enterInterviewButton.addEventListener("click", enterInterview);
-  elements.recordingModeOn.addEventListener("click", () => setRecordingMode(true));
-  elements.recordingModeOff.addEventListener("click", () => setRecordingMode(false));
 
   elements.skipPrepButton.addEventListener("click", beginAnswer);
 
