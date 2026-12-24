@@ -42,27 +42,28 @@
 - `data/personality-questions.js/json`: 인성 면접 질문
 - `data/auth-config.js`: Supabase public config를 Cloudflare API에서 주입받는 클라이언트 설정
 
-## 원본 엑셀 위치
+## 원본 질문·답변 관리 (Google Sheets 마스터)
 
-원본 질문 파일은 프로젝트 밖에서 관리한다.
+질문·답변 원본은 이제 로컬 엑셀 대신 **비공개 구글 시트**에서 관리한다.
 
-- 폴더: `C:\Users\김준하\OneDrive\Desktop\김준하\005. Coding\03. Codex\PJT 반면뿌\Q&A`
-- 공정기술: `QnA_공정기술.xlsx`
-- Package & Test: `Q&A_Package&Test.xlsx`
-- 인성 면접: `QnA_인성면접.xlsx`
+- 시트 이름: `반면뿌 질문·답변 마스터 (원본)` *(반드시 **비공개** 유지!)*
+- 시트 URL: `https://docs.google.com/spreadsheets/d/161zWd5yzqr_h2kulwq0FnqqT6ZD01BNokV7FW3yXmjQ/edit`
+- 탭 구성: `사용가이드`, `공정기술` (`process`), `패키지테스트` (`package-test`), `소자` (`device`), `인성면접` (`personality`)
+- 설정 파일: `scripts/gsheets_config.json`
 
-엑셀 수정 후 반영 흐름:
+구글 시트 수정 후 사이트 반영 흐름:
 
-1. 해당 빌드 스크립트 실행
-   - `python -B scripts\build_process_questions.py`
-   - `python -B scripts\build_package_test_questions.py`
-   - `python -B scripts\build_personality_questions.py`
+1. 원스톱 동기화 및 빌드
+   - `python -B scripts\sync_from_gsheets.py` *(구글 시트 → `functions/_data/source/*.json` → `build_question_bundles.py` → `build_seo_pages.py`)*
+   - 에이전트 실행 환경에서는 `gsheets` CLI로 4개 탭을 JSON으로 읽은 뒤 `--from-json-dir <폴더>` 옵션으로 안전하게 검증·반영할 수 있다.
 2. 필요 시 Supabase 업로드
    - `python -B scripts\supabase_push_questions.py`
 3. 로컬 검증
    - `node --check app.js`
    - `git diff --check`
-4. 커밋/푸시, 필요 시 `release` 병합/푸시
+4. `main`에 커밋/푸시 (`release` 병합/푸시는 사용자가 명시적으로 요청할 때만)
+
+*(레거시 원본 엑셀 파일들은 백업용으로 OneDrive `PJT 반면뿌\Q&A` 폴더에 그대로 보존 — 삭제/이동 금지)*
 
 ## Supabase / 서버 기능
 

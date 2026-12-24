@@ -1,0 +1,30 @@
+{
+  "spreadsheetId": "161zWd5yzqr_h2kulwq0FnqqT6ZD01BNokV7FW3yXmjQ",
+  "spreadsheetUrl": "https://docs.google.com/spreadsheets/d/161zWd5yzqr_h2kulwq0FnqqT6ZD01BNokV7FW3yXmjQ/edit",
+  "tabs": {
+    "process": {
+      "sheetName": "공정기술",
+      "jobRole": "공정기술",
+      "sourceFile": "process-questions.json",
+      "type": "technical"
+    },
+    "package-test": {
+      "sheetName": "패키지테스트",
+      "jobRole": "Package & Test",
+      "sourceFile": "package-test-questions.json",
+      "type": "technical"
+    },
+    "device": {
+      "sheetName": "소자",
+      "jobRole": "소자",
+      "sourceFile": "device-questions.json",
+      "type": "technical"
+    },
+    "personality": {
+      "sheetName": "인성면접",
+      "jobRole": "인성 면접",
+      "sourceFile": "personality-questions.json",
+      "type": "personality"
+    }
+  }
+}

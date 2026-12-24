@@ -52,18 +52,29 @@ python -B scripts\create_coupons.py --count 5 --days 7 --credits 0 --prefix PASS
 
 ---
 
-## 5. 질문 데이터 수정 후 반영 흐름
+## 5. 질문 데이터 수정 후 반영 흐름 (구글 시트 마스터)
 
-원본 질문 JSON은 이제 공개 폴더가 아닌 `functions/_data/source/`에 보관됩니다.
-질문을 수정한 뒤에는 아래 2개 명령어를 순서대로 실행하세요.
+원본 질문·답변은 이제 **비공개 구글 시트**(`반면뿌 질문·답변 마스터 (원본)`)에서 관리합니다.
+*(시트 공유 설정은 반드시 **`나만 보기(비공개)`**로 유지하세요!)*
+
+- 설정 파일: [scripts/gsheets_config.json](../scripts/gsheets_config.json)
+- 동기화 스크립트: [scripts/sync_from_gsheets.py](../scripts/sync_from_gsheets.py)
+- 시트 수정 후 한 번에 반영:
 
 ```powershell
-python -B scripts\build_question_bundles.py
-python -B scripts\build_seo_pages.py
+python -B scripts\sync_from_gsheets.py
 ```
 
-- `build_question_bundles.py`: 무료(~35%)·유료 공개 JS 번들과 서버 전용 프리미엄 답안 파일(`functions/_data/premium-answers.js`) 생성
-- `build_seo_pages.py`: 13개 SEO 가이드 HTML, `sitemap.xml`, `rss.xml` 재생성
+- `isFree` 컬럼 옵션:
+  - `AUTO` (기본): 카테고리별 ~35% 자동 무료 배정
+  - `TRUE`: 무조건 무료 공개
+  - `FALSE`: 무조건 유료(패스 전용)
+- `sync_from_gsheets.py`는 아래 작업을 자동으로 순서대로 실행합니다.
+  1. 구글 시트 4개 탭(`공정기술`, `패키지테스트`, `소자`, `인성면접`) → `functions/_data/source/*.json` 갱신
+  2. `build_question_bundles.py`: 공개용 번들(`data/*.js`) + 서버 전용 답안(`functions/_data/premium-answers.js`) 생성
+  3. `build_seo_pages.py`: 13개 SEO 가이드 HTML, `sitemap.xml`, `rss.xml` 재생성
+
+*(로컬 JSON만 수정한 경우 기존처럼 `build_question_bundles.py` → `build_seo_pages.py`만 실행해도 됩니다.)*
 
 ---
 
