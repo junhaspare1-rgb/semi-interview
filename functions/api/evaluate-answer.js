@@ -50,6 +50,69 @@ const detectAudioExtension = (audio) => {
   return "";
 };
 
+const computeSpeechMetrics = (transcript, rawDurationSeconds) => {
+  const parsedDuration = Number(rawDurationSeconds);
+  const hasDuration = Number.isFinite(parsedDuration) && parsedDuration > 0 && parsedDuration <= 1800;
+  const durationSeconds = hasDuration ? Math.round(parsedDuration) : null;
+
+  let durationLabel = "시간 미측정";
+  let durationTone = "muted";
+  if (durationSeconds !== null) {
+    if (durationSeconds < 25) {
+      durationLabel = `${durationSeconds}초 · 다소 짧음`;
+      durationTone = "warn";
+    } else if (durationSeconds <= 95) {
+      durationLabel = `${durationSeconds}초 · 적정`;
+      durationTone = "good";
+    } else {
+      durationLabel = `${durationSeconds}초 · 다소 김`;
+      durationTone = "warn";
+    }
+  }
+
+  const normalizedChars = String(transcript || "").replace(/\s+/g, "").length;
+  let charsPerMin = null;
+  let paceLabel = "보통";
+  let paceTone = "muted";
+  if (durationSeconds !== null && durationSeconds >= 8 && normalizedChars > 0) {
+    charsPerMin = Math.round((normalizedChars / durationSeconds) * 60);
+    if (charsPerMin < 210) {
+      paceLabel = `분당 ${charsPerMin}자 · 느림`;
+      paceTone = "warn";
+    } else if (charsPerMin <= 380) {
+      paceLabel = `분당 ${charsPerMin}자 · 적정`;
+      paceTone = "good";
+    } else {
+      paceLabel = `분당 ${charsPerMin}자 · 빠름`;
+      paceTone = "warn";
+    }
+  }
+
+  const fillerRegex = /(?:^|[\s,.!?])(?:어+|음+|으음+|그+|약간|좀|막|이제|사실은|그냥|뭐랄까)(?=[\s,.!?…~]|$)/g;
+  const fillerMatches = String(transcript || "").match(fillerRegex) || [];
+  const fillerCount = fillerMatches.length;
+
+  return {
+    durationSeconds,
+    durationLabel,
+    durationTone,
+    charsPerMin,
+    paceLabel,
+    paceTone,
+    fillerCount,
+    fillerLabel: fillerCount === 0 ? "습관어 0회" : `습관어 ${fillerCount}회`,
+    fillerTone: fillerCount <= 2 ? "good" : fillerCount <= 5 ? "muted" : "warn",
+  };
+};
+
+const COMMON_STYLE_GUIDE = `
+작성 말투 규칙 (중요):
+- "전반적으로 우수합니다", "아주 훌륭한 답변입니다", "학습 참고용이며", "AI가 분석한 결과" 같은 상투적이고 기계적인 표현을 절대 쓰지 마세요.
+- 반도체 현업 선배 엔지니어가 커피 한 잔 사주며 실제 면접 피드백 해주듯, 담백하고 직설적이면서 실전에 바로 쓰이는 한국어로 작성하세요.
+- 빈말 칭찬 대신 "어디가 왜 감점되는지", "어떤 문장을 어떻게 바꿔 말하면 되는지"를 콕 짚어주세요.
+- 모범 답안을 그대로 베끼라고 하지 말고, 지원자가 방금 말한 내용과 말투를 최대한 살리면서 빠진 논리와 키워드만 채워주세요.
+`.trim();
+
 const ROLE_PROMPTS = {
   process: {
     label: "공정기술/양산기술",
@@ -60,18 +123,27 @@ const ROLE_PROMPTS = {
 들리지 않는 부분은 억지로 추측하지 말고 자연스럽게 생략하세요.
 `.trim(),
     graderPrompt: `
-당신은 반도체 공정기술/양산기술 직무 면접관입니다.
-지원자의 답변 전사문을 평가해 주세요.
+당신은 삼성전자·SK하이닉스 공정기술/양산기술 8년차 현직 면접관입니다.
+지원자의 실제 발화 전사문을 읽고 냉정하고 실질적인 면접 피드백을 주세요.
 
 평가 기준 (총 100점):
 - 기술 정확성 35점 (공정 원리, 변수, 트레이드오프 정확도)
-- 질문 대응성/답변 구조 25점 (두괄식 결론, 논리적 전개)
+- 질문 대응성/답변 구조 25점 (첫 1~2문장 두괄식 결론, 원인-결과 전개)
 - 실무 문제해결 관점 20점 (수율, 불량, 재현성, 공정 데이터/SPC/FDC/DOE 관점)
-- 표현 명확성 10점 (간결하고 전달력 있는 구어체)
+- 표현 명확성 10점 (간결하고 귀에 잘 들어오는 구어체)
 - 키워드 커버리지 10점 (핵심 공정 용어 활용)
 
-반드시 한국어로, 취업준비생이 바로 고칠 수 있는 구체적인 피드백을 작성하세요.
-모범 답안을 그대로 베끼라고 하지 말고, 지원자의 답변을 기준으로 부족한 논리와 키워드를 짚어주세요.
+세부 필드 지침:
+- verdictLevel: 85점 이상 "합격 안정권", 70~84점 "꼬리질문 주의", 69점 이하 "핵심 보강 필요"
+- interviewerOneLiner: 면접관이 속으로 내릴 솔직한 한 줄 평가 (40~90자)
+- firstImpressionPass: 첫 1~2문장 안에 핵심 결론/정의가 나왔으면 true, 빙빙 돌렸으면 false
+- sentenceReviews: 전사문에서 실제로 잘 말한 표현(good)과 고쳐야 할 표현(improve) 2~4개를 그대로 인용(quote)해 1줄 코멘트
+- coveredKeywords / missedKeywords: 실제 발화에서 언급한 핵심 용어 vs 놓친 필수 용어
+- rewritten40s: 지원자 말투를 살려 40초 안에 두괄식으로 말할 수 있게 다듬은 실전 대본
+- followUpQuestions: 방금 답변의 빈틈을 파고드는 현실적인 압박 꼬리질문 정확히 2개 (질문 + 면접관 의도 + 방어 포인트)
+- caution: 면접장 실전에서 조심할 1줄 조언
+
+${COMMON_STYLE_GUIDE}
 `.trim(),
   },
   "package-test": {
@@ -83,18 +155,27 @@ const ROLE_PROMPTS = {
 들리지 않는 부분은 억지로 추측하지 말고 자연스럽게 생략하세요.
 `.trim(),
     graderPrompt: `
-당신은 반도체 Package & Test(후공정·패키징·테스트) 직무 면접관입니다.
-지원자의 답변 전사문을 평가해 주세요.
+당신은 반도체 Package & Test(후공정·패키징·테스트) 8년차 현직 면접관입니다.
+지원자의 실제 발화 전사문을 읽고 냉정하고 실질적인 면접 피드백을 주세요.
 
 평가 기준 (총 100점):
 - 기술 정확성 35점 (패키징 구조, 테스트 원리, 소재/공정 특성 정확도)
-- 질문 대응성/답변 구조 25점 (두괄식 결론, 논리적 전개)
+- 질문 대응성/답변 구조 25점 (첫 1~2문장 두괄식 결론, 논리적 전개)
 - 실무 문제해결 관점 20점 (신뢰성, 불량 해석, Warpage/Void/열관리, 수율/테스트 비용 관점)
-- 표현 명확성 10점 (간결하고 전달력 있는 구어체)
+- 표현 명확성 10점 (간결하고 귀에 잘 들어오는 구어체)
 - 키워드 커버리지 10점 (핵심 패키징/테스트 용어 활용)
 
-반드시 한국어로, 취업준비생이 바로 고칠 수 있는 구체적인 피드백을 작성하세요.
-모범 답안을 그대로 베끼라고 하지 말고, 지원자의 답변을 기준으로 부족한 논리와 키워드를 짚어주세요.
+세부 필드 지침:
+- verdictLevel: 85점 이상 "합격 안정권", 70~84점 "꼬리질문 주의", 69점 이하 "핵심 보강 필요"
+- interviewerOneLiner: 면접관이 속으로 내릴 솔직한 한 줄 평가 (40~90자)
+- firstImpressionPass: 첫 1~2문장 안에 핵심 결론이 나왔으면 true, 그렇지 않으면 false
+- sentenceReviews: 전사문에서 실제로 잘 말한 표현(good)과 고쳐야 할 표현(improve) 2~4개를 그대로 인용(quote)해 1줄 코멘트
+- coveredKeywords / missedKeywords: 실제 발화에서 언급한 핵심 용어 vs 놓친 필수 용어
+- rewritten40s: 지원자 말투를 살려 40초 안에 두괄식으로 말할 수 있게 다듬은 실전 대본
+- followUpQuestions: 방금 답변의 빈틈을 파고드는 현실적인 압박 꼬리질문 정확히 2개 (질문 + 면접관 의도 + 방어 포인트)
+- caution: 면접장 실전에서 조심할 1줄 조언
+
+${COMMON_STYLE_GUIDE}
 `.trim(),
   },
   device: {
@@ -106,18 +187,27 @@ const ROLE_PROMPTS = {
 들리지 않는 부분은 억지로 추측하지 말고 자연스럽게 생략하세요.
 `.trim(),
     graderPrompt: `
-당신은 반도체 소자(Device) 직무 면접관입니다.
-지원자의 답변 전사문을 평가해 주세요.
+당신은 반도체 소자(Device) 8년차 현직 면접관입니다.
+지원자의 실제 발화 전사문을 읽고 냉정하고 실질적인 면접 피드백을 주세요.
 
 평가 기준 (총 100점):
 - 기술 정확성 35점 (반도체 물성, 에너지 밴드, 소자 동작 메커니즘 정확도)
-- 질문 대응성/답변 구조 25점 (두괄식 결론, 원인-결과 논리 전개)
+- 질문 대응성/답변 구조 25점 (첫 1~2문장 두괄식 결론, 원인-결과 논리 전개)
 - 실무 문제해결 관점 20점 (스케일링 한계, 신뢰성 열화, 특성-공정 연계 및 트레이드오프)
-- 표현 명확성 10점 (간결하고 전달력 있는 구어체)
+- 표현 명확성 10점 (간결하고 귀에 잘 들어오는 구어체)
 - 키워드 커버리지 10점 (핵심 소자/물성 용어 활용)
 
-반드시 한국어로, 취업준비생이 바로 고칠 수 있는 구체적인 피드백을 작성하세요.
-모범 답안을 그대로 베끼라고 하지 말고, 지원자의 답변을 기준으로 부족한 논리와 키워드를 짚어주세요.
+세부 필드 지침:
+- verdictLevel: 85점 이상 "합격 안정권", 70~84점 "꼬리질문 주의", 69점 이하 "핵심 보강 필요"
+- interviewerOneLiner: 면접관이 속으로 내릴 솔직한 한 줄 평가 (40~90자)
+- firstImpressionPass: 첫 1~2문장 안에 핵심 원리/결론이 나왔으면 true, 그렇지 않으면 false
+- sentenceReviews: 전사문에서 실제로 잘 말한 표현(good)과 고쳐야 할 표현(improve) 2~4개를 그대로 인용(quote)해 1줄 코멘트
+- coveredKeywords / missedKeywords: 실제 발화에서 언급한 핵심 용어 vs 놓친 필수 용어
+- rewritten40s: 지원자 말투를 살려 40초 안에 두괄식으로 말할 수 있게 다듬은 실전 대본
+- followUpQuestions: 방금 답변의 빈틈을 파고드는 현실적인 압박 꼬리질문 정확히 2개 (질문 + 면접관 의도 + 방어 포인트)
+- caution: 면접장 실전에서 조심할 1줄 조언
+
+${COMMON_STYLE_GUIDE}
 `.trim(),
   },
   personality: {
@@ -128,8 +218,8 @@ const ROLE_PROMPTS = {
 들리지 않는 부분은 억지로 추측하지 말고 자연스럽게 생략하세요.
 `.trim(),
     graderPrompt: `
-당신은 반도체 대기업의 인성 및 컬처핏 면접관입니다.
-지원자의 답변 전사문을 평가해 주세요.
+당신은 반도체 대기업의 인성·컬처핏 면접관입니다.
+지원자의 실제 발화 전사문을 읽고 냉정하고 실질적인 면접 피드백을 주세요.
 
 평가 기준 (총 100점, 기존 항목 키에 맞춰 매핑):
 - 기술 정확성(35점): 직무 적합성 및 답변의 진정성·일관성
@@ -138,8 +228,17 @@ const ROLE_PROMPTS = {
 - 표현 명확성(10점): 간결하고 설득력 있는 전달력
 - 키워드 커버리지(10점): 직무 핵심 역량·가치관 키워드 연결
 
-반드시 한국어로, 취업준비생이 바로 고칠 수 있는 구체적인 피드백을 작성하세요.
-추상적인 칭찬 대신, 지원자의 실제 발화에서 부족한 근거·수치·역할 설명을 콕 집어주세요.
+세부 필드 지침:
+- verdictLevel: 85점 이상 "합격 안정권", 70~84점 "꼬리질문 주의", 69점 이하 "핵심 보강 필요"
+- interviewerOneLiner: 면접관이 속으로 내릴 솔직한 한 줄 평가 (40~90자)
+- firstImpressionPass: 첫 1~2문장 안에 핵심 결론이나 본인 역할이 나왔으면 true, 그렇지 않으면 false
+- sentenceReviews: 전사문에서 설득력 있는 표현(good)과 추상적/근거 부족 표현(improve) 2~4개를 그대로 인용(quote)해 1줄 코멘트
+- coveredKeywords / missedKeywords: 잘 드러난 역량 키워드 vs 보강할 역량/근거 키워드
+- rewritten40s: 지원자 경험을 살려 40초 안에 핵심이 꽂히게 다듬은 실전 대본
+- followUpQuestions: 방금 경험을 검증하기 위한 현실적인 압박 꼬리질문 정확히 2개 (질문 + 면접관 의도 + 방어 포인트)
+- caution: 면접장 실전에서 조심할 1줄 조언
+
+${COMMON_STYLE_GUIDE}
 `.trim(),
   },
 };
@@ -162,7 +261,7 @@ const readOpenAiError = async (response, fallbackMessage) => {
       return `${fallbackMessage} (HTTP ${response.status})`;
     }
     if (excerpt.startsWith("<!DOCTYPE html") || excerpt.startsWith("<html")) {
-      return `${fallbackMessage} (HTTP ${response.status}). AI 제공업체 또는 Cloudflare에서 HTML 오류 페이지를 반환했습니다.`;
+      return `${fallbackMessage} (HTTP ${response.status}). 일시적인 서버 응답 오류가 발생했습니다.`;
     }
     return `${fallbackMessage} (HTTP ${response.status}): ${excerpt}`;
   }
@@ -174,6 +273,13 @@ const evaluationSchema = {
   properties: {
     transcript: { type: "string" },
     totalScore: { type: "number", minimum: 0, maximum: 100 },
+    verdictLevel: {
+      type: "string",
+      enum: ["합격 안정권", "꼬리질문 주의", "핵심 보강 필요"],
+    },
+    interviewerOneLiner: { type: "string" },
+    firstImpressionPass: { type: "boolean" },
+    firstImpressionComment: { type: "string" },
     rubric: {
       type: "object",
       additionalProperties: false,
@@ -239,9 +345,40 @@ const evaluationSchema = {
       type: "array",
       items: { type: "string" },
     },
+    coveredKeywords: {
+      type: "array",
+      items: { type: "string" },
+    },
     missedKeywords: {
       type: "array",
       items: { type: "string" },
+    },
+    sentenceReviews: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          quote: { type: "string" },
+          tone: { type: "string", enum: ["good", "improve"] },
+          comment: { type: "string" },
+        },
+        required: ["quote", "tone", "comment"],
+      },
+    },
+    rewritten40s: { type: "string" },
+    followUpQuestions: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          question: { type: "string" },
+          intent: { type: "string" },
+          defenseTip: { type: "string" },
+        },
+        required: ["question", "intent", "defenseTip"],
+      },
     },
     suggestedAnswer: { type: "string" },
     caution: { type: "string" },
@@ -249,10 +386,18 @@ const evaluationSchema = {
   required: [
     "transcript",
     "totalScore",
+    "verdictLevel",
+    "interviewerOneLiner",
+    "firstImpressionPass",
+    "firstImpressionComment",
     "rubric",
     "strengths",
     "improvements",
+    "coveredKeywords",
     "missedKeywords",
+    "sentenceReviews",
+    "rewritten40s",
+    "followUpQuestions",
     "suggestedAnswer",
     "caution",
   ],
@@ -315,6 +460,7 @@ const analyzeAnswer = async ({
   keywords,
   category,
   difficulty,
+  speechMetrics,
 }) => {
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
@@ -338,6 +484,7 @@ const analyzeAnswer = async ({
             expectedKeywords: keywords,
             modelAnswer,
             transcript,
+            durationSeconds: speechMetrics?.durationSeconds,
           }),
         },
       ],
@@ -353,13 +500,13 @@ const analyzeAnswer = async ({
   });
 
   if (!response.ok) {
-    throw new Error(await readOpenAiError(response, "AI 분석 요청에 실패했습니다."));
+    throw new Error(await readOpenAiError(response, "답변 분석 요청에 실패했습니다."));
   }
 
   const payload = await response.json().catch(() => ({}));
   const outputText = extractResponseText(payload);
   if (!outputText) {
-    throw new Error("AI 분석 결과가 비어 있습니다.");
+    throw new Error("분석 결과가 비어 있습니다.");
   }
 
   const evaluation = JSON.parse(outputText);
@@ -374,7 +521,7 @@ export const onRequestOptions = () => jsonResponse({ ok: true });
 export const onRequestPost = async ({ request, env }) => {
   const apiKey = env.OPENAI_API_KEY;
   if (!apiKey) {
-    return jsonResponse({ ok: false, message: "AI 채점 서버 설정(OPENAI_API_KEY)이 필요합니다." }, 503);
+    return jsonResponse({ ok: false, message: "채점 서버 설정(OPENAI_API_KEY)이 필요합니다." }, 503);
   }
 
   const auth = await verifySupabaseUser(request, env);
@@ -391,16 +538,16 @@ export const onRequestPost = async ({ request, env }) => {
 
   const audio = formData.get("audio");
   if (!isUploadedFile(audio) || audio.size <= 0) {
-    return jsonResponse({ ok: false, message: "오디오 파일이 필요합니다." }, 400);
+    return jsonResponse({ ok: false, message: "녹음된 음성 파일이 필요합니다." }, 400);
   }
 
   if (audio.size > MAX_AUDIO_BYTES) {
-    return jsonResponse({ ok: false, message: "오디오 파일은 25MB 이하만 지원합니다." }, 413);
+    return jsonResponse({ ok: false, message: "음성 파일은 25MB 이하만 지원합니다." }, 413);
   }
 
   const audioExt = detectAudioExtension(audio);
   if (!audioExt) {
-    return jsonResponse({ ok: false, message: "지원하는 오디오 형식은 webm, mp4, m4a, ogg, wav입니다." }, 400);
+    return jsonResponse({ ok: false, message: "지원하는 음성 형식은 webm, mp4, m4a, ogg, wav입니다." }, 400);
   }
 
   const roleId = normalizeRoleId(formData.get("roleId"));
@@ -430,6 +577,7 @@ export const onRequestPost = async ({ request, env }) => {
 
   const category = cleanText(formData.get("category"), 120);
   const difficulty = cleanText(formData.get("difficulty"), 60);
+  const rawDurationSeconds = formData.get("durationSeconds");
   const sttModel = "gpt-4o-transcribe";
   const scoreModel = env.AI_SCORE_MODEL || "gpt-5-mini";
 
@@ -442,7 +590,7 @@ export const onRequestPost = async ({ request, env }) => {
     );
   } catch (error) {
     return jsonResponse(
-      { ok: false, message: error?.message || "AI 크레딧 확인 중 오류가 발생했습니다." },
+      { ok: false, message: error?.message || "크레딧 확인 중 오류가 발생했습니다." },
       503,
     );
   }
@@ -453,7 +601,7 @@ export const onRequestPost = async ({ request, env }) => {
         ok: false,
         code: "INSUFFICIENT_CREDITS",
         remainingAiCredits: Number(consumeResult?.remaining_credits) || 0,
-        message: consumeResult?.message || "남은 AI 크레딧이 부족합니다. 이용권에서 AI 크레딧을 충전해주세요.",
+        message: consumeResult?.message || "남은 코칭 크레딧이 부족합니다. 이용권에서 충전해 주세요.",
       },
       402,
     );
@@ -495,11 +643,13 @@ export const onRequestPost = async ({ request, env }) => {
           code: "EMPTY_TRANSCRIPT",
           refunded,
           remainingAiCredits,
-          message: "음성이 인식되지 않았습니다. 마이크 입력을 확인한 뒤 다시 시도해주세요. (차감된 크레딧은 자동 복구되었습니다.)",
+          message: "목소리가 인식되지 않았습니다. 마이크 입력을 확인하고 다시 말해 보세요. (크레딧은 자동 복구되었습니다.)",
         },
         422,
       );
     }
+
+    const speechMetrics = computeSpeechMetrics(transcript, rawDurationSeconds);
 
     const evaluation = await analyzeAnswer({
       apiKey,
@@ -511,10 +661,12 @@ export const onRequestPost = async ({ request, env }) => {
       keywords,
       category,
       difficulty,
+      speechMetrics,
     });
 
     const fullEvaluation = {
       ...evaluation,
+      speechMetrics,
       model: {
         stt: sttModel,
         scoring: scoreModel,
@@ -551,7 +703,7 @@ export const onRequestPost = async ({ request, env }) => {
         ok: false,
         refunded,
         remainingAiCredits,
-        message: `${error?.message || "AI 채점 중 오류가 발생했습니다."}${refunded ? " (차감된 크레딧은 자동 복구되었습니다.)" : ""}`,
+        message: `${error?.message || "답변 분석 중 오류가 발생했습니다."}${refunded ? " (차감된 크레딧은 자동 복구되었습니다.)" : ""}`,
       },
       500,
     );

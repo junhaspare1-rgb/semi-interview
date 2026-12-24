@@ -103,17 +103,22 @@ const state = {
   recordings: [],
   recordingQuestion: null,
   recordingEnabled: true,
+  captureMode: "audio",
   interviewMode: "standard",
+  answerStartedAt: 0,
+  interviewSilentTicks: 0,
   micAnimationId: null,
   feedbackRating: 0,
   feedbackSubmitting: false,
   aiEvaluationConsent: false,
   aiEvaluations: {},
   aiEvaluating: false,
+  aiAttemptHistory: {},
   aiReports: [],
   aiReportsLoaded: false,
   aiReportsLoading: false,
   aiAdminKey: "",
+  todayViewedKeys: [],
   reportTarget: null,
   auth: {
     client: null,
@@ -157,6 +162,7 @@ const state = {
     sort: "default",
     layout: "list",
     search: "",
+    weakOnly: false,
     expandedId: null,
     pageSize: 10,
     page: 1,
@@ -453,6 +459,17 @@ const cacheElements = () => {
     "entitlementCompareTable",
     "entitlementBuyButton",
     "mockAiCreditBadge",
+    "captureModeGroup",
+    "interviewTtsButton",
+    "answerPacingBar",
+    "answerPacingHint",
+    "answerElapsedLabel",
+    "answerPacingFill",
+    "voiceStagePanel",
+    "voiceMicPulse",
+    "interviewMicBars",
+    "interviewMicStatus",
+    "interviewSilentWarning",
     "aiReportHistoryCard",
     "aiReportHistoryCount",
     "aiReportHistoryList",
@@ -527,6 +544,8 @@ const cacheElements = () => {
     "questionBankKnownMeter",
     "questionBankPracticeCount",
     "questionBankPracticeMeter",
+    "questionBankTodayBadge",
+    "questionBankWeakOnlyButton",
     "questionBankDifficultyList",
     "questionBankCategoryList",
     "questionBankRoleName",
@@ -1131,8 +1150,85 @@ const stopMicMeter = () => {
   }
 };
 
+const DAILY_STUDY_STORAGE_KEY = "banmyeonppu_daily_study_v1";
+
+const getTodayDateKey = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+};
+
+const readTodayViewedKeys = () => {
+  try {
+    const raw = window.localStorage.getItem(DAILY_STUDY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (parsed?.date !== getTodayDateKey() || !Array.isArray(parsed.keys)) return [];
+    return parsed.keys.slice(0, 500);
+  } catch (error) {
+    return [];
+  }
+};
+
+const markTodayQuestionViewed = (question) => {
+  if (!question) return;
+  const key = progressKey(question);
+  if (!key) return;
+  if (!state.todayViewedKeys.includes(key)) {
+    state.todayViewedKeys.push(key);
+    try {
+      window.localStorage.setItem(
+        DAILY_STUDY_STORAGE_KEY,
+        JSON.stringify({ date: getTodayDateKey(), keys: state.todayViewedKeys.slice(-500) }),
+      );
+    } catch (error) {
+      // ignore quota errors
+    }
+    renderQuestionBankStudySummary();
+  }
+};
+
+const stopQuestionTts = () => {
+  try {
+    window.speechSynthesis?.cancel();
+  } catch (error) {
+    // ignore
+  }
+  elements.interviewTtsButton?.classList.remove("speaking");
+};
+
+const speakCurrentQuestion = () => {
+  if (!window.speechSynthesis) return;
+  const question = currentQuestion();
+  if (!question?.text) return;
+  if (elements.interviewTtsButton?.classList.contains("speaking")) {
+    stopQuestionTts();
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(question.text);
+    utterance.lang = "ko-KR";
+    utterance.rate = 1.02;
+    utterance.onstart = () => elements.interviewTtsButton?.classList.add("speaking");
+    utterance.onend = () => elements.interviewTtsButton?.classList.remove("speaking");
+    utterance.onerror = () => elements.interviewTtsButton?.classList.remove("speaking");
+    window.speechSynthesis.speak(utterance);
+  } catch (error) {
+    elements.interviewTtsButton?.classList.remove("speaking");
+  }
+};
+
 const stopInterviewMediaStreams = () => {
   stopMicMeter();
+  stopQuestionTts();
+  state.interviewSilentTicks = 0;
+  if (elements.interviewSilentWarning) {
+    elements.interviewSilentWarning.hidden = true;
+  }
+  elements.voiceMicPulse?.classList.remove("is-live");
+  elements.interviewMicBars?.querySelectorAll("span").forEach((bar) => {
+    bar.style.height = "18%";
+  });
   state.cameraStream?.getTracks().forEach((track) => track.stop());
   state.audioStream?.getTracks().forEach((track) => track.stop());
   state.cameraStream = null;
@@ -1143,10 +1239,38 @@ const stopInterviewMediaStreams = () => {
   if (elements.cameraCheckPreview) {
     elements.cameraCheckPreview.srcObject = null;
   }
-  elements.webcamPanel?.classList.remove("camera-on", "recording");
+  elements.webcamPanel?.classList.remove("camera-on", "recording", "voice-only");
   elements.cameraCheckFrame?.classList.remove("camera-on");
   if (elements.recordingBadge) {
     elements.recordingBadge.textContent = "대기중";
+  }
+};
+
+const updateAnswerPacingUi = () => {
+  const bar = elements.answerPacingBar;
+  if (!bar) return;
+  const isAnswer = state.phase === "answer";
+  bar.hidden = !isAnswer;
+  if (!isAnswer) return;
+
+  const totalSec = Math.max(1, Number(state.config.answerSeconds) || 120);
+  const elapsedSec = Math.max(0, totalSec - Math.max(0, Number(state.remaining) || 0));
+  const pct = Math.min(100, Math.round((elapsedSec / totalSec) * 100));
+
+  if (elements.answerPacingFill) {
+    elements.answerPacingFill.style.width = `${pct}%`;
+  }
+  if (elements.answerElapsedLabel) {
+    elements.answerElapsedLabel.textContent = formatTime(elapsedSec);
+  }
+  if (elements.answerPacingHint) {
+    if (elapsedSec <= 40) {
+      elements.answerPacingHint.textContent = "0~40초 · 결론부터 두괄식으로 꺼내 보세요";
+    } else if (elapsedSec <= 90) {
+      elements.answerPacingHint.textContent = "40~90초 · 원리·변수·근거를 이어가세요";
+    } else {
+      elements.answerPacingHint.textContent = "90~120초 · 현장 관점으로 깔끔하게 마무리하세요";
+    }
   }
 };
 
@@ -1155,6 +1279,7 @@ const renderTimer = () => {
   elements.timerText.textContent = formatTime(state.remaining);
   elements.timerMode.textContent = phaseText;
   elements.phaseLabel.textContent = `${phaseText} 시간`;
+  updateAnswerPacingUi();
 };
 
 const startTimer = () => {
@@ -1183,8 +1308,10 @@ const renderQuestion = () => {
 };
 
 const beginPrep = () => {
+  stopQuestionTts();
   state.phase = "prep";
   state.remaining = state.config.prepSeconds;
+  state.answerStartedAt = 0;
   renderQuestion();
 
   if (state.config.prepSeconds <= 0) {
@@ -1193,13 +1320,27 @@ const beginPrep = () => {
   }
 
   elements.skipPrepButton.disabled = false;
+  if (elements.finishInterviewButton) {
+    const finishSpan = elements.finishInterviewButton.querySelector("span");
+    if (finishSpan) {
+      finishSpan.textContent = state.interviewMode === "ai" ? "답변 마치고 채점" : "면접 종료";
+    }
+  }
   startTimer();
 };
 
 const beginAnswer = () => {
   state.phase = "answer";
   state.remaining = state.config.answerSeconds;
+  state.answerStartedAt = Date.now();
+  state.interviewSilentTicks = 0;
   elements.skipPrepButton.disabled = true;
+  if (elements.finishInterviewButton) {
+    const finishSpan = elements.finishInterviewButton.querySelector("span");
+    if (finishSpan) {
+      finishSpan.textContent = state.interviewMode === "ai" ? "답변 마치고 채점" : "면접 종료";
+    }
+  }
   startTimer();
   startRecording().catch(() => {});
 };
@@ -1216,7 +1357,7 @@ const readConfig = () => {
     state.config.questionCount = Math.min(AI_INTERVIEW_CONFIG.questionCount, availableQuestionCount || roleQuestions.length);
     state.config.prepSeconds = AI_INTERVIEW_CONFIG.prepSeconds;
     state.config.answerSeconds = AI_INTERVIEW_CONFIG.answerSeconds;
-    state.recordingEnabled = true;
+    state.recordingEnabled = state.captureMode === "video";
     return;
   }
 
@@ -1250,22 +1391,28 @@ const syncStartAvailability = () => {
       : "준비중인 직무입니다";
 };
 
+const setCaptureMode = (mode) => {
+  state.captureMode = mode === "video" ? "video" : "audio";
+  $$("[data-capture-mode]").forEach((btn) => {
+    const active = btn.dataset.captureMode === state.captureMode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  setRecordingMode(state.captureMode === "video");
+};
+
 const setRecordingMode = (enabled) => {
-  if (state.interviewMode === "ai" && !enabled) {
-    enabled = true;
-  }
   state.recordingEnabled = enabled;
   elements.recordingModeOn.classList.toggle("active", enabled);
   elements.recordingModeOff.classList.toggle("active", !enabled);
   elements.recordingModeOn.setAttribute("aria-pressed", String(enabled));
   elements.recordingModeOff.setAttribute("aria-pressed", String(!enabled));
-  elements.recordingModeOff.disabled = state.interviewMode === "ai";
-  elements.recordingModeNotice.textContent =
-    state.interviewMode === "ai"
-      ? "AI 모의면접은 녹화가 필수입니다. 면접 종료 후 동의한 답변 음성만 AI 채점을 위해 전송됩니다."
-      : enabled
-        ? "녹화 모드는 문항별 영상 복기를 제공합니다."
-        : "영상은 저장하지 않고 문항별 음성만 녹음합니다.";
+  elements.recordingModeOff.disabled = false;
+  elements.recordingModeNotice.textContent = enabled
+    ? "영상과 음성을 함께 녹화해 표정·시선까지 복기합니다."
+    : "웹캠 없이 음성만 녹음합니다. 빠르고 부담 없이 말하기 연습을 할 수 있어요.";
+  elements.voiceStagePanel && (elements.voiceStagePanel.hidden = enabled);
+  elements.webcamPanel?.classList.toggle("voice-only", !enabled);
   elements.cameraPlaceholder.innerHTML = enabled
     ? '<i data-lucide="video"></i><strong>사용자 웹캠 화면</strong><span>녹화 모드에서는 답변 시간이 시작되면 자동으로 녹화됩니다.</span>'
     : '<i data-lucide="mic"></i><strong>음성 녹음 모드</strong><span>영상은 저장하지 않고 답변 음성만 녹음합니다.</span>';
@@ -1343,7 +1490,7 @@ const startInterview = () => {
     showStartEnvironmentModal();
     return;
   }
-  setRecordingMode(state.interviewMode === "ai" ? true : state.recordingEnabled);
+  setRecordingMode(state.interviewMode === "ai" ? state.captureMode === "video" : state.recordingEnabled);
   trackEvent("mock_interview_start", {
     interview_mode: state.interviewMode,
     question_count: state.config.questionCount,
@@ -1351,10 +1498,60 @@ const startInterview = () => {
     role: state.config.role,
     prep_seconds: state.config.prepSeconds,
     answer_seconds: state.config.answerSeconds,
-    recording_enabled: state.interviewMode === "ai" || state.recordingEnabled ? 1 : 0,
+    recording_enabled: state.recordingEnabled ? 1 : 0,
   });
   resetForInterview(buildQuestionSet(state.config.questionCount, state.config.role));
+  if (state.interviewMode === "ai" && !state.recordingEnabled) {
+    enterInterview();
+    return;
+  }
   setView("check");
+};
+
+const startSingleQuestionAiCoaching = (questionId, roleId = state.questionBank.role, options = {}) => {
+  const question = questionBankQuestionById(questionId, roleId);
+  if (!question) return;
+  if (!ensureAiInterviewAccess()) return;
+  if (Number.isFinite(Number(options.previousScore))) {
+    state.aiAttemptHistory[progressKey(question)] = Math.round(Number(options.previousScore));
+  }
+  state.pendingAiCoachingTarget = { questionId: question.id, roleId: question.roleId || roleId };
+  state.pendingPracticeIndex = null;
+  state.pendingSessionQuestionKeys = [];
+  state.pendingSessionQuestions = [];
+  state.pendingStartMode = "ai";
+  const remainingCredits = Math.max(0, Number(state.entitlement.aiCredits) || 0);
+  const runNow = () => {
+    const target = state.pendingAiCoachingTarget;
+    state.pendingAiCoachingTarget = null;
+    if (!target) return;
+    const q = questionBankQuestionById(target.questionId, target.roleId);
+    if (!q) return;
+    state.interviewMode = "ai";
+    state.captureMode = "audio";
+    state.config.role = q.roleId || roleId;
+    state.config.rigor = q.difficulty || "실전";
+    state.config.questionCount = 1;
+    state.config.prepSeconds = AI_INTERVIEW_CONFIG.prepSeconds;
+    state.config.answerSeconds = AI_INTERVIEW_CONFIG.answerSeconds;
+    setRecordingMode(false);
+    resetForInterview([{ ...q, originalIndex: Number(q.originalIndex) || 0 }]);
+    enterInterview();
+    trackEvent("ai_coaching_start", { role: q.roleId || roleId, retry: Number.isFinite(Number(options.previousScore)) ? 1 : 0 });
+  };
+  if (state.aiEvaluationConsent) {
+    runNow();
+    return;
+  }
+  elements.startEnvironmentTitle.textContent = "음성 답변 코칭을 시작할까요?";
+  elements.startEnvironmentDescription.textContent =
+    `웹캠 없이 마이크만 사용해 바로 시작합니다.\n준비 10초 · 답변 최대 2분으로 진행되며, 종료 후 코칭 크레딧 1회가 차감됩니다. (남은 크레딧: ${remainingCredits}회 · 무음/오류 시 자동 복구)`;
+  elements.startEnvironmentConsentLabel.hidden = false;
+  elements.startEnvironmentConsent.checked = false;
+  elements.confirmStartEnvironmentButton.disabled = true;
+  elements.confirmStartEnvironmentButton.textContent = "동의하고 코칭 시작";
+  elements.startEnvironmentModal.classList.add("open");
+  elements.startEnvironmentModal.setAttribute("aria-hidden", "false");
 };
 
 const showStartEnvironmentModal = (options = {}) => {
@@ -1377,11 +1574,12 @@ const showStartEnvironmentModal = (options = {}) => {
     return;
   }
   const remainingCredits = Math.max(0, Number(state.entitlement.aiCredits) || 0);
+  const voiceOnly = state.captureMode !== "video";
   elements.startEnvironmentTitle.textContent = isAiMode
-    ? "AI 모의면접은 답변 음성 분석 동의가 필요합니다."
+    ? "음성 답변 코칭 안내 및 동의"
     : "반면뿌는 PC 환경에 최적화되어 있습니다.";
   elements.startEnvironmentDescription.textContent = isAiMode
-    ? `AI 채점을 위해 면접 종료 후 답변 음성 파일을 OpenAI API로 전송해 전사문·점수·피드백을 제공합니다.\n1문항 · 준비 10초 · 답변 2분으로 진행되며 AI 크레딧 1회가 차감됩니다. (현재 남은 크레딧: ${remainingCredits}회, 오류 시 자동 복구)`
+    ? `${voiceOnly ? "웹캠 없이 마이크만 사용해 바로 시작합니다." : "영상·음성으로 복기하며 답변 음성을 분석합니다."}\n종료 후 답변 음성을 전송해 전사문·점수·문장별 첨삭·꼬리질문을 제공합니다. (크레딧 1회 차감 · 현재 ${remainingCredits}회 · 무음/오류 시 자동 복구)`
     : "모바일 환경에서는 카메라 권한, 녹화 저장, 복기 기능이 기기와 브라우저 환경에 따라 제한될 수 있습니다.\n원활한 모의면접을 위해 PC 크롬 환경을 권장합니다.";
   elements.startEnvironmentConsentLabel.hidden = !isAiMode;
   elements.startEnvironmentConsent.checked = false;
@@ -1421,6 +1619,24 @@ const confirmStartEnvironment = () => {
   state.pendingSessionQuestions = [];
   state.pendingSessionLabel = "";
   state.pendingSessionSource = "";
+  if (state.pendingAiCoachingTarget) {
+    const target = state.pendingAiCoachingTarget;
+    state.pendingAiCoachingTarget = null;
+    const q = questionBankQuestionById(target.questionId, target.roleId);
+    if (q) {
+      state.interviewMode = "ai";
+      state.captureMode = "audio";
+      state.config.role = q.roleId || target.roleId;
+      state.config.rigor = q.difficulty || "실전";
+      state.config.questionCount = 1;
+      state.config.prepSeconds = AI_INTERVIEW_CONFIG.prepSeconds;
+      state.config.answerSeconds = AI_INTERVIEW_CONFIG.answerSeconds;
+      setRecordingMode(false);
+      resetForInterview([{ ...q, originalIndex: Number(q.originalIndex) || 0 }]);
+      enterInterview();
+    }
+    return;
+  }
   if (Number.isInteger(practiceIndex)) {
     startSingleQuestionPractice(practiceIndex, "environment_confirm");
     return;
@@ -3096,10 +3312,34 @@ const startMicMeter = (stream) => {
     analyser.getByteFrequencyData(data);
     const average = data.reduce((sum, value) => sum + value, 0) / data.length;
     const level = Math.min(100, Math.round(average * 1.6));
-    elements.micLevel.style.width = `${level}%`;
-    elements.micStatus.textContent = level > 6 ? "마이크 입력이 감지되고 있습니다." : "말을 해보면 입력 레벨이 움직입니다.";
+    if (elements.micLevel) {
+      elements.micLevel.style.width = `${level}%`;
+    }
+    if (elements.micStatus) {
+      elements.micStatus.textContent = level > 6 ? "마이크 입력이 감지되고 있습니다." : "말을 해보면 입력 레벨이 움직입니다.";
+    }
     if (level > 6) {
       markReady(elements.micCheckState, "마이크 감지");
+    }
+    if (elements.interviewMicBars && state.phase === "answer") {
+      const bars = elements.interviewMicBars.querySelectorAll("span");
+      const step = Math.max(1, Math.floor(data.length / (bars.length || 1)));
+      bars.forEach((bar, i) => {
+        const val = data[Math.min(data.length - 1, i * step)] || 0;
+        const h = Math.max(16, Math.min(100, Math.round((val / 255) * 145)));
+        bar.style.height = `${h}%`;
+      });
+      if (level <= 4) {
+        state.interviewSilentTicks += 1;
+        if (state.interviewSilentTicks > 360 && elements.interviewSilentWarning) {
+          elements.interviewSilentWarning.hidden = false;
+        }
+      } else {
+        state.interviewSilentTicks = 0;
+        if (elements.interviewSilentWarning) {
+          elements.interviewSilentWarning.hidden = true;
+        }
+      }
     }
     state.micAnimationId = requestAnimationFrame(tick);
   };
@@ -3200,7 +3440,12 @@ const startAudioRecorder = (stream) => {
   if (!audioTracks.length) return;
 
   const audioStream = new MediaStream(audioTracks);
-  state.audioRecorder = createMediaRecorder(audioStream, ["audio/webm;codecs=opus", "audio/webm"]);
+  state.audioRecorder = createMediaRecorder(audioStream, [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/ogg",
+  ]);
   state.audioRecorder.addEventListener("dataavailable", (event) => {
     if (event.data.size > 0) {
       state.audioRecordedChunks.push(event.data);
@@ -3245,6 +3490,15 @@ const startRecording = async () => {
 
   elements.recordingBadge.textContent = shouldRecordVideo ? "녹화중" : "녹음중";
   elements.webcamPanel.classList.add("recording");
+  if (!shouldRecordVideo) {
+    elements.voiceStagePanel && (elements.voiceStagePanel.hidden = false);
+    elements.webcamPanel.classList.add("voice-only");
+    elements.voiceMicPulse?.classList.add("is-live");
+    if (elements.interviewMicStatus) {
+      elements.interviewMicStatus.textContent = "답변 음성을 녹음 중입니다";
+    }
+    startMicMeter(stream);
+  }
 };
 
 const stopMediaRecorder = (recorder) => {
@@ -3272,6 +3526,10 @@ const saveRecording = () => {
     ? new Blob(state.audioRecordedChunks, { type: state.audioRecordedChunks[0]?.type || "audio/webm" })
     : null;
   const url = URL.createObjectURL(blob || audioBlob);
+  const durationSeconds = state.answerStartedAt > 0
+    ? Math.max(1, Math.round((Date.now() - state.answerStartedAt) / 1000))
+    : null;
+  state.answerStartedAt = 0;
   state.recordings.push({
     url,
     blob,
@@ -3280,6 +3538,7 @@ const saveRecording = () => {
     audioMimeType: audioBlob?.type || "",
     size: blob?.size || 0,
     audioSize: audioBlob?.size || 0,
+    durationSeconds,
     captureMode: blob ? "video" : "audio",
     questionNumber: state.recordingQuestion?.questionNumber ?? state.currentIndex + 1,
     questionIndex: state.recordingQuestion?.questionIndex ?? currentQuestion().originalIndex,
@@ -3691,8 +3950,10 @@ const questionBankMatches = (
     categories = state.questionBank.categories,
     difficulties = state.questionBank.difficulties,
     search = state.questionBank.search,
+    weakOnly = state.questionBank.weakOnly,
   } = {},
 ) => {
+  if (weakOnly && getQuestionStudyState(question).status !== "confused") return false;
   if (categories.length && !categories.includes(question.category)) return false;
   if (difficulties.length && !difficulties.includes(question.difficulty)) return false;
   return questionBankSearchMatches(question, search);
@@ -3908,6 +4169,19 @@ const renderQuestionBankStudySummary = () => {
   elements.questionBankPracticeCount.textContent = `${practiceCount} / ${totalCount}`;
   elements.questionBankKnownMeter.style.width = `${knownPercent}%`;
   elements.questionBankPracticeMeter.style.width = `${practicePercent}%`;
+
+  if (elements.questionBankTodayBadge) {
+    elements.questionBankTodayBadge.textContent = `오늘 학습 ${state.todayViewedKeys.length}문항`;
+  }
+  if (elements.questionBankWeakOnlyButton) {
+    const showWeakBtn = practiceCount > 0 || state.questionBank.weakOnly;
+    elements.questionBankWeakOnlyButton.hidden = !showWeakBtn;
+    elements.questionBankWeakOnlyButton.classList.toggle("active", Boolean(state.questionBank.weakOnly));
+    elements.questionBankWeakOnlyButton.setAttribute("aria-pressed", String(Boolean(state.questionBank.weakOnly)));
+    elements.questionBankWeakOnlyButton.textContent = state.questionBank.weakOnly
+      ? "전체 문항 보기"
+      : `연습 필요만 (${practiceCount})`;
+  }
 };
 
 const renderQuestionBankPagination = ({ totalCount, pageCount, startIndex, endIndex }) => {
@@ -3953,6 +4227,61 @@ const renderQuestionBankPagination = ({ totalCount, pageCount, startIndex, endIn
   `;
 };
 
+const getRelatedQuestionsFor = (sourceQuestion, limit = 3) => {
+  if (!sourceQuestion) return [];
+  const sourceRole = sourceQuestion.roleId || state.questionBank.role;
+  const sourceKeywords = new Set((sourceQuestion.keywords || []).map((k) => String(k).trim().toLowerCase()).filter(Boolean));
+  const candidates = questionBankQuestionsForRole(sourceRole).filter(
+    (q) =>
+      String(q.id) !== String(sourceQuestion.id) &&
+      canViewQuestionShortAnswer(q),
+  );
+  const scored = candidates.map((candidate) => {
+    let score = 0;
+    if (candidate.category === sourceQuestion.category) score += 3;
+    const shared = (candidate.keywords || []).reduce(
+      (acc, kw) => acc + (sourceKeywords.has(String(kw).trim().toLowerCase()) ? 1 : 0),
+      0,
+    );
+    score += shared * 2;
+    const srcRank = QUESTION_BANK_DIFFICULTY_RANK[sourceQuestion.difficulty] ?? 0;
+    const candRank = QUESTION_BANK_DIFFICULTY_RANK[candidate.difficulty] ?? 0;
+    if (candRank === srcRank + 1) score += 1;
+    return { candidate, score };
+  });
+  return scored
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || a.candidate.originalIndex - b.candidate.originalIndex)
+    .slice(0, limit)
+    .map((entry) => entry.candidate);
+};
+
+const jumpToQuestionInBank = (questionId) => {
+  if (!questionId) return;
+  let filtered = filteredQuestionBankQuestions();
+  let idx = filtered.findIndex((q) => String(q.id) === String(questionId));
+  if (idx === -1) {
+    state.questionBank.categories = [];
+    state.questionBank.difficulties = [];
+    state.questionBank.search = "";
+    state.questionBank.weakOnly = false;
+    if (elements.questionBankSearch) elements.questionBankSearch.value = "";
+    filtered = filteredQuestionBankQuestions();
+    idx = filtered.findIndex((q) => String(q.id) === String(questionId));
+  }
+  if (idx === -1) return;
+  const pageSize = questionBankPageSizeValue();
+  state.questionBank.page = pageSize === "all" ? 1 : Math.floor(idx / pageSize) + 1;
+  state.questionBank.expandedId = String(questionId);
+  const q = questionBankQuestionById(questionId);
+  markTodayQuestionViewed(q);
+  renderQuestionBank();
+  window.setTimeout(() => {
+    const el = document.querySelector(`[data-bank-card="${CSS.escape(String(questionId))}"]`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, 60);
+};
+
 const renderQuestionBankList = () => {
   const role = questionBankRole();
   const filtered = filteredQuestionBankQuestions();
@@ -3992,8 +4321,15 @@ const renderQuestionBankList = () => {
       const studyState = getQuestionStudyState(question);
       const savedToLibrary = isQuestionSavedToLibrary(question);
       const saveButtonLabel = savedToLibrary ? "저장됨" : "저장 위치";
+      const activeSearchNorm = String(state.questionBank.search || "").trim().toLowerCase();
       const keywords = question.keywords?.length
-        ? question.keywords.slice(0, 5).map((keyword) => `<span>${escapeHtml(keyword)}</span>`).join("")
+        ? question.keywords
+            .slice(0, 5)
+            .map((keyword) => {
+              const isKwActive = activeSearchNorm && activeSearchNorm === String(keyword).trim().toLowerCase();
+              return `<button type="button" class="bank-keyword-chip ${isKwActive ? "active" : ""}" data-keyword-search="${escapeHtml(keyword)}" title="이 키워드로 검색">${escapeHtml(keyword)}</button>`;
+            })
+            .join("")
         : "<span>키워드 준비중</span>";
       const isLockedQuestion = !canViewQuestionShortAnswer(question);
       const lockBadge = isLockedQuestion ? LOCK_ICON_BADGE_HTML : "";
@@ -4017,10 +4353,37 @@ const renderQuestionBankList = () => {
       const answerBody = personalityQuestion
         ? renderPersonalityAnswerBlock(question)
         : `<div class="model-answer-text">${renderModelAnswerBlock(question)}</div>`;
+      const relatedItems = expanded && !isLockedQuestion ? getRelatedQuestionsFor(question, 3) : [];
+      const relatedBlock = relatedItems.length
+        ? `
+          <div class="related-questions-box">
+            <span class="related-questions-label">함께 이어서 보기 좋은 질문</span>
+            <div class="related-questions-list">
+              ${relatedItems
+                .map(
+                  (rel) => `
+                <button class="related-question-link" type="button" data-jump-related-question="${escapeHtml(rel.id)}">
+                  <span class="related-q-cat">${escapeHtml(rel.category || "")}</span>
+                  <strong>${escapeHtml(rel.text)}</strong>
+                </button>`,
+                )
+                .join("")}
+            </div>
+          </div>
+        `
+        : "";
+      const aiCoachButton =
+        !personalityQuestion && !isLockedQuestion
+          ? `<button class="bank-ai-coach-button" type="button" data-bank-ai-coach="${escapeHtml(question.id)}" data-bank-ai-role="${escapeHtml(question.roleId || role.id)}" title="이 문항으로 바로 음성 답변 코칭 받기">
+              <i data-lucide="mic"></i>
+              <span>말하기 코칭</span>
+            </button>`
+          : "";
       const statusAndPractice = personalityQuestion
         ? ""
         : `
             <div class="bank-status-actions" aria-label="문제 연습 상태">
+              ${aiCoachButton}
               <button class="bank-status-button known ${studyState.status === "known" ? "active" : ""}" type="button" data-bank-status-id="${question.id}" data-bank-status="known" aria-label="대답 가능" title="대답 가능" aria-pressed="${studyState.status === "known"}">
                 <i data-lucide="check-circle-2"></i>
                 <span>대답 가능</span>
@@ -4054,6 +4417,7 @@ const renderQuestionBankList = () => {
                 </button>
               </div>
               ${answerBody}
+              ${relatedBlock}
             </div>
           </div>
           <aside class="question-bank-card-side ${personalityQuestion ? "personality-side" : ""}">
@@ -7205,6 +7569,9 @@ const postAiEvaluation = async (question, recording) => {
   formData.append("category", question.category || "");
   formData.append("difficulty", question.difficulty || "");
   formData.append("questionIndex", String(question.originalIndex));
+  if (Number.isFinite(Number(recording?.durationSeconds)) && Number(recording.durationSeconds) > 0) {
+    formData.append("durationSeconds", String(Math.round(Number(recording.durationSeconds))));
+  }
 
   const response = await fetch("/api/evaluate-answer", {
     method: "POST",
@@ -7302,31 +7669,7 @@ const renderAiEvaluationHistory = () => {
             </div>
           </summary>
           <div class="ai-history-body">
-            <div class="ai-transcript">
-              <h4>STT 전사문</h4>
-              <p>${escapeHtml(ev.transcript || report.transcript || "전사문이 없습니다.")}</p>
-            </div>
-            <div class="ai-rubric-grid">
-              ${renderRubric(ev.rubric)}
-            </div>
-            <div class="ai-feedback-grid">
-              <article>
-                <h4>강점</h4>
-                <ul>${renderListItems(ev.strengths)}</ul>
-              </article>
-              <article>
-                <h4>보완점</h4>
-                <ul>${renderListItems(ev.improvements)}</ul>
-              </article>
-              <article>
-                <h4>놓친 키워드</h4>
-                <ul>${renderListItems(ev.missedKeywords)}</ul>
-              </article>
-            </div>
-            <div class="ai-suggested-answer">
-              <h4>개선 답변 예시</h4>
-              <p>${escapeHtml(ev.suggestedAnswer || "개선 답변 예시가 없습니다.")}</p>
-            </div>
+            ${renderAiEvaluationDetail({ ...(ev || {}), transcript: ev.transcript || report.transcript || "", totalScore: score }, { showActions: false })}
             <div class="ai-history-delete-row">
               <button class="ai-history-delete-btn" type="button" data-delete-ai-report="${escapeHtml(report.id)}">기록 삭제</button>
             </div>
@@ -7396,40 +7739,52 @@ const startAiEvaluations = async () => {
 
   for (const question of state.completedQuestions) {
     const recording = recordingForQuestion(question.originalIndex, question);
-    if (!recording?.blob) {
+    if (!(recording?.audioBlob || recording?.blob)) {
       setAiEvaluationState(question.originalIndex, {
         status: "error",
-        message: "녹화 답변이 없어 AI 채점을 진행할 수 없습니다.",
+        message: "녹음된 답변이 없어 분석할 수 없습니다.",
       });
       continue;
     }
 
     setAiEvaluationState(question.originalIndex, {
       status: "transcribing",
-      message: "답변 음성을 전사하는 중입니다.",
+      stage: 1,
+      message: "음성에서 반도체 용어를 전사하고 있습니다...",
     });
 
-    let analysisTimer = window.setTimeout(() => {
+    const stage2Timer = window.setTimeout(() => {
       setAiEvaluationState(question.originalIndex, {
         status: "analyzing",
-        message: "전사문과 답변 예시를 비교 분석하는 중입니다.",
+        stage: 2,
+        message: "현직 면접관 기준으로 논리와 키워드를 짚고 있습니다...",
       });
-    }, 1200);
+    }, 2400);
+
+    const stage3Timer = window.setTimeout(() => {
+      setAiEvaluationState(question.originalIndex, {
+        status: "analyzing",
+        stage: 3,
+        message: "40초 리라이팅 대본과 예상 꼬리질문을 정리하고 있습니다...",
+      });
+    }, 5800);
 
     try {
       const evaluation = await postAiEvaluation(question, recording);
-      window.clearTimeout(analysisTimer);
+      window.clearTimeout(stage2Timer);
+      window.clearTimeout(stage3Timer);
       setAiEvaluationState(question.originalIndex, {
         status: "complete",
-        message: "AI 채점이 완료되었습니다.",
+        message: "코칭 리포트가 준비되었습니다.",
         result: evaluation,
       });
     } catch (error) {
-      window.clearTimeout(analysisTimer);
+      window.clearTimeout(stage2Timer);
+      window.clearTimeout(stage3Timer);
       setAiEvaluationState(question.originalIndex, {
         status: "error",
         code: error.code || "",
-        message: error.message || "AI 채점 중 오류가 발생했습니다.",
+        message: error.message || "답변 분석 중 오류가 발생했습니다.",
       });
     }
   }
@@ -7475,80 +7830,251 @@ const renderRubric = (rubric = {}) => {
     .join("");
 };
 
+const saveRewrittenScriptToMyInterview = (question, scriptText, buttonEl) => {
+  const cleanScript = String(scriptText || "").trim();
+  if (!cleanScript) return;
+  if (!state.auth.user) {
+    showAuthModal();
+    setAuthStatus("MY 면접에 대본을 저장하려면 먼저 로그인해주세요.", "warning");
+    return;
+  }
+  const targetSet = myInterviewActiveSet();
+  if (!targetSet) {
+    window.alert("저장할 MY 면접 세트가 없습니다. MY 면접에서 세트를 먼저 만들어 주세요.");
+    return;
+  }
+  const key = progressKey(question);
+  const existing = (targetSet.items || []).find((item) => item.type === "bank" && item.key === key);
+  if (existing) {
+    existing.answerOverride = cleanScript;
+  } else {
+    targetSet.items.push({
+      type: "bank",
+      key,
+      mark: "",
+      answerOverride: cleanScript,
+      addedAt: Date.now(),
+    });
+  }
+  targetSet.updatedAt = Date.now();
+  writeMyInterviewSets();
+  if (buttonEl) {
+    buttonEl.textContent = "MY 면접에 저장됨 ✓";
+    buttonEl.disabled = true;
+  }
+  trackEvent("ai_rewrite_save_to_my_interview", { role: question?.roleId || "process" });
+};
+
+const renderAiEvaluationDetail = (result = {}, { question = null, previousScore = null, showActions = true } = {}) => {
+  const score = Number.isFinite(Number(result.totalScore)) ? Math.round(Number(result.totalScore)) : null;
+  const verdict = result.verdictLevel || (score === null ? "코칭 결과" : score >= 85 ? "합격 안정권" : score >= 70 ? "꼬리질문 주의" : "핵심 보강 필요");
+  const verdictClass = verdict === "합격 안정권" ? "good" : verdict === "꼬리질문 주의" ? "warn" : "low";
+  const hasPrev = Number.isFinite(Number(previousScore)) && score !== null;
+  const delta = hasPrev ? score - Math.round(Number(previousScore)) : 0;
+  const deltaHtml = hasPrev
+    ? `<span class="ai-score-delta ${delta >= 0 ? "up" : "down"}">${Math.round(Number(previousScore))}점 → ${score}점 (${delta >= 0 ? `+${delta}` : delta}점)</span>`
+    : "";
+
+  const metrics = result.speechMetrics || {};
+  const speechChips = [];
+  if (metrics.durationLabel) {
+    speechChips.push(`<span class="ai-speech-chip tone-${escapeHtml(metrics.durationTone || "muted")}">${escapeHtml(metrics.durationLabel)}</span>`);
+  }
+  if (typeof result.firstImpressionPass === "boolean") {
+    speechChips.push(
+      `<span class="ai-speech-chip tone-${result.firstImpressionPass ? "good" : "warn"}">두괄식 ${result.firstImpressionPass ? "PASS" : "보완 필요"}</span>`,
+    );
+  }
+  if (metrics.paceLabel && metrics.charsPerMin) {
+    speechChips.push(`<span class="ai-speech-chip tone-${escapeHtml(metrics.paceTone || "muted")}">${escapeHtml(metrics.paceLabel)}</span>`);
+  }
+  if (metrics.fillerLabel) {
+    speechChips.push(`<span class="ai-speech-chip tone-${escapeHtml(metrics.fillerTone || "muted")}">${escapeHtml(metrics.fillerLabel)}</span>`);
+  }
+
+  const covered = Array.isArray(result.coveredKeywords) ? result.coveredKeywords : [];
+  const missed = Array.isArray(result.missedKeywords) ? result.missedKeywords : [];
+  const keywordCompareHtml = (covered.length || missed.length)
+    ? `
+      <div class="ai-keyword-compare">
+        ${covered.length ? `<div><h4>잘 언급한 키워드</h4><div class="ai-kw-pills">${covered.map((k) => `<span class="kw-good">✓ ${escapeHtml(k)}</span>`).join("")}</div></div>` : ""}
+        ${missed.length ? `<div><h4>보강하면 좋을 키워드</h4><div class="ai-kw-pills">${missed.map((k) => `<span class="kw-miss">✕ ${escapeHtml(k)}</span>`).join("")}</div></div>` : ""}
+      </div>
+    `
+    : "";
+
+  const sentenceReviews = Array.isArray(result.sentenceReviews) ? result.sentenceReviews : [];
+  const sentenceHtml = sentenceReviews.length
+    ? `
+      <div class="ai-sentence-reviews">
+        <h4>내 답변 문장별 첨삭</h4>
+        <div class="ai-sentence-list">
+          ${sentenceReviews
+            .map(
+              (item) => `
+            <article class="ai-sentence-card tone-${item.tone === "good" ? "good" : "improve"}">
+              <blockquote>“${escapeHtml(item.quote || "")}”</blockquote>
+              <p>${escapeHtml(item.comment || "")}</p>
+            </article>`,
+            )
+            .join("")}
+        </div>
+      </div>
+    `
+    : "";
+
+  const rewriteText = String(result.rewritten40s || result.suggestedAnswer || "").trim();
+  const rewriteHtml = rewriteText
+    ? `
+      <div class="ai-rewrite-card">
+        <div class="ai-rewrite-head">
+          <div>
+            <h4>내 말투로 다듬은 40초 실전 대본</h4>
+            <span>방금 답변의 톤을 살리고 빠진 논리만 채웠습니다.</span>
+          </div>
+          ${showActions && question
+            ? `<button class="small-button ai-save-script-btn" type="button" data-save-ai-script="${escapeHtml(question.id)}" data-save-ai-role="${escapeHtml(question.roleId || "process")}" data-save-ai-text="${escapeHtml(rewriteText)}">MY 면접에 대본 저장</button>`
+            : ""}
+        </div>
+        <p>${escapeHtml(rewriteText)}</p>
+      </div>
+    `
+    : "";
+
+  const followUps = Array.isArray(result.followUpQuestions) ? result.followUpQuestions : [];
+  const followUpHtml = followUps.length
+    ? `
+      <div class="ai-followup-section">
+        <h4>면접관이 던질 만한 예상 꼬리질문</h4>
+        <div class="ai-followup-grid">
+          ${followUps
+            .map(
+              (fq, idx) => `
+            <article class="ai-followup-card">
+              <span class="ai-followup-num">꼬리질문 ${idx + 1}</span>
+              <strong>${escapeHtml(fq.question || "")}</strong>
+              <p><em>의도</em> ${escapeHtml(fq.intent || "")}</p>
+              <p><em>방어 포인트</em> ${escapeHtml(fq.defenseTip || "")}</p>
+            </article>`,
+            )
+            .join("")}
+        </div>
+      </div>
+    `
+    : "";
+
+  const retryCta = showActions && question && score !== null
+    ? `
+      <div class="ai-retry-bar">
+        <button class="black-button ai-retry-coach-btn" type="button" data-retry-ai-question="${escapeHtml(question.id)}" data-retry-ai-role="${escapeHtml(question.roleId || "process")}" data-prev-score="${score}">
+          <i data-lucide="repeat-2"></i>
+          <span>방금 피드백 반영해서 바로 재도전</span>
+        </button>
+      </div>
+    `
+    : "";
+
+  return `
+    <div class="ai-verdict-hero tone-${verdictClass}">
+      <div class="ai-verdict-top">
+        <div class="ai-verdict-score-group">
+          <strong class="ai-verdict-score">${score !== null ? `${score}점` : "-"}</strong>
+          <span class="ai-verdict-badge tone-${verdictClass}">${escapeHtml(verdict)}</span>
+          ${deltaHtml}
+        </div>
+      </div>
+      ${result.interviewerOneLiner ? `<p class="ai-oneliner">“${escapeHtml(result.interviewerOneLiner)}”</p>` : ""}
+      ${result.firstImpressionComment ? `<p class="ai-first-impression">${escapeHtml(result.firstImpressionComment)}</p>` : ""}
+      ${speechChips.length ? `<div class="ai-speech-chips">${speechChips.join("")}</div>` : ""}
+    </div>
+
+    ${keywordCompareHtml}
+    ${sentenceHtml}
+    ${rewriteHtml}
+    ${followUpHtml}
+
+    <details class="ai-detail-accordion">
+      <summary>원문 전사문 · 5개 항목 세부 점수 보기</summary>
+      <div class="ai-detail-inner">
+        <div class="ai-transcript">
+          <h4>들린 그대로 전사문</h4>
+          <p>${escapeHtml(result.transcript || "전사문이 없습니다.")}</p>
+        </div>
+        <div class="ai-rubric-grid">
+          ${renderRubric(result.rubric)}
+        </div>
+        <div class="ai-feedback-grid">
+          <article>
+            <h4>잘한 점</h4>
+            <ul>${renderListItems(result.strengths)}</ul>
+          </article>
+          <article>
+            <h4>아쉬운 점</h4>
+            <ul>${renderListItems(result.improvements)}</ul>
+          </article>
+        </div>
+      </div>
+    </details>
+    ${result.caution ? `<p class="ai-caution">${escapeHtml(result.caution)}</p>` : ""}
+    ${retryCta}
+  `;
+};
+
 const renderAiEvaluationBlock = (question, recording) => {
   if (state.interviewMode !== "ai") return "";
 
   const evaluation = evaluationForQuestion(question.originalIndex) || { status: "waiting" };
-  const statusText =
-    {
-      waiting: "채점 대기",
-      transcribing: "전사 중",
-      analyzing: "분석 중",
-      complete: "채점 완료",
-      error: "채점 실패",
-    }[evaluation.status] || "채점 대기";
 
-  if (!recording) {
+  if (!recording || !(recording.audioBlob || recording.blob)) {
     return `
       <section class="ai-evaluation-panel status-error">
         <div class="ai-evaluation-head">
-          <h3>AI 채점</h3>
-          <span>녹화 없음</span>
+          <h3>말하기 코칭</h3>
+          <span>녹음 없음</span>
         </div>
-        <p>녹화 답변이 없어 AI 채점이 제공되지 않습니다.</p>
+        <p>녹음된 답변이 없어 코칭 결과를 만들 수 없습니다. 마이크 입력을 확인한 뒤 다시 시도해 주세요.</p>
+      </section>
+    `;
+  }
+
+  if (evaluation.status === "transcribing" || evaluation.status === "analyzing" || evaluation.status === "waiting") {
+    const stage = Number(evaluation.stage) || (evaluation.status === "analyzing" ? 2 : 1);
+    return `
+      <section class="ai-evaluation-panel status-analyzing">
+        <div class="ai-evaluation-head">
+          <h3>말하기 코칭 준비 중</h3>
+          <span>${stage} / 3단계</span>
+        </div>
+        <div class="ai-progress-stepper">
+          <div class="ai-step ${stage >= 1 ? (stage > 1 ? "done" : "active") : ""}"><span>1</span><p>반도체 용어 음성 전사</p></div>
+          <div class="ai-step ${stage >= 2 ? (stage > 2 ? "done" : "active") : ""}"><span>2</span><p>현직 면접관 기준 논리·키워드 분석</p></div>
+          <div class="ai-step ${stage >= 3 ? "active" : ""}"><span>3</span><p>40초 리라이팅 · 예상 꼬리질문 작성</p></div>
+        </div>
+        <p class="ai-progress-hint">${escapeHtml(evaluation.message || "잠시만 기다려 주세요. 보통 10~20초 안에 끝납니다.")}</p>
       </section>
     `;
   }
 
   if (evaluation.status !== "complete") {
     const upsellButton = evaluation.code === "INSUFFICIENT_CREDITS"
-      ? `<div class="ai-eval-upsell"><button class="black-button" type="button" data-open-entitlement-modal="AI 크레딧을 충전하고 모의면접 채점을 받아보세요.">AI 크레딧 충전하기</button></div>`
+      ? `<div class="ai-eval-upsell"><button class="black-button" type="button" data-open-entitlement-modal="크레딧을 충전하고 말하기 코칭을 이어가 보세요.">크레딧 충전하기</button></div>`
       : "";
     return `
       <section class="ai-evaluation-panel status-${escapeHtml(evaluation.status)}">
         <div class="ai-evaluation-head">
-          <h3>AI 채점</h3>
-          <span>${escapeHtml(statusText)}</span>
+          <h3>말하기 코칭</h3>
+          <span>확인 필요</span>
         </div>
-        <p>${escapeHtml(evaluation.message || "면접 종료 후 자동으로 AI 채점을 시작합니다.")}</p>
+        <p>${escapeHtml(evaluation.message || "답변 분석 중 문제가 발생했습니다.")}</p>
         ${upsellButton}
       </section>
     `;
   }
 
-  const result = evaluation.result || {};
+  const prevScore = state.aiAttemptHistory[progressKey(question)];
   return `
     <section class="ai-evaluation-panel status-complete">
-      <div class="ai-evaluation-head">
-        <h3>AI 채점</h3>
-        <span>총점 ${escapeHtml(result.totalScore ?? "-")}점</span>
-      </div>
-      <div class="ai-transcript">
-        <h4>STT 전사문</h4>
-        <p>${escapeHtml(result.transcript || "전사문이 없습니다.")}</p>
-      </div>
-      <div class="ai-rubric-grid">
-        ${renderRubric(result.rubric)}
-      </div>
-      <div class="ai-feedback-grid">
-        <article>
-          <h4>강점</h4>
-          <ul>${renderListItems(result.strengths)}</ul>
-        </article>
-        <article>
-          <h4>보완점</h4>
-          <ul>${renderListItems(result.improvements)}</ul>
-        </article>
-        <article>
-          <h4>놓친 키워드</h4>
-          <ul>${renderListItems(result.missedKeywords)}</ul>
-        </article>
-      </div>
-      <div class="ai-suggested-answer">
-        <h4>개선 답변 예시</h4>
-        <p>${escapeHtml(result.suggestedAnswer || "개선 답변 예시가 없습니다.")}</p>
-      </div>
-      <p class="ai-caution">${escapeHtml(result.caution || "AI 채점은 학습 참고용이며 최종 답변은 지원 회사와 직무에 맞게 보완해주세요.")}</p>
+      ${renderAiEvaluationDetail(evaluation.result || {}, { question, previousScore: prevScore, showActions: true })}
     </section>
   `;
 };
@@ -7726,8 +8252,39 @@ const bindQuestionBankControls = () => {
     toggleQuestionBankFilter("categories", input.dataset.bankCategory || "all");
   });
 
+  elements.questionBankWeakOnlyButton?.addEventListener("click", () => {
+    state.questionBank.weakOnly = !state.questionBank.weakOnly;
+    state.questionBank.page = 1;
+    state.questionBank.expandedId = null;
+    renderQuestionBank();
+  });
+
   elements.questionBankList.addEventListener("click", (event) => {
     if (event.target.closest("[data-answer-script-mode]")) {
+      return;
+    }
+
+    const keywordChip = event.target.closest("[data-keyword-search]");
+    if (keywordChip) {
+      const kw = String(keywordChip.dataset.keywordSearch || "").trim();
+      const nextSearch = state.questionBank.search.trim().toLowerCase() === kw.toLowerCase() ? "" : kw;
+      state.questionBank.search = nextSearch;
+      if (elements.questionBankSearch) elements.questionBankSearch.value = nextSearch;
+      state.questionBank.page = 1;
+      state.questionBank.expandedId = null;
+      renderQuestionBank();
+      return;
+    }
+
+    const relatedBtn = event.target.closest("[data-jump-related-question]");
+    if (relatedBtn) {
+      jumpToQuestionInBank(relatedBtn.dataset.jumpRelatedQuestion);
+      return;
+    }
+
+    const aiCoachBtn = event.target.closest("[data-bank-ai-coach]");
+    if (aiCoachBtn) {
+      startSingleQuestionAiCoaching(aiCoachBtn.dataset.bankAiCoach, aiCoachBtn.dataset.bankAiRole);
       return;
     }
 
@@ -7759,6 +8316,7 @@ const bindQuestionBankControls = () => {
       state.questionBank.expandedId = isOpening ? questionId : null;
       if (isOpening) {
         const question = questionBankQuestionById(questionId);
+        markTodayQuestionViewed(question);
         trackEvent("answer_open", analyticsQuestionPayload(question, { source: "question_bank" }));
       }
       renderQuestionBankList();
@@ -8357,6 +8915,14 @@ const bindSetupControls = () => {
     });
   });
 
+  elements.captureModeGroup?.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-capture-mode]");
+    if (!btn) return;
+    setCaptureMode(btn.dataset.captureMode);
+  });
+
+  elements.interviewTtsButton?.addEventListener("click", speakCurrentQuestion);
+
   elements.aiReportHistoryList?.addEventListener("click", (event) => {
     const deleteBtn = event.target.closest("[data-delete-ai-report]");
     if (!deleteBtn) return;
@@ -8655,6 +9221,21 @@ const bindResultControls = () => {
   elements.resultHomeButton.addEventListener("click", () => setView("home"));
   elements.restartInterviewButton.addEventListener("click", showStartEnvironmentModal);
   elements.resultList.addEventListener("click", (event) => {
+    const saveBtn = event.target.closest("[data-save-ai-script]");
+    if (saveBtn) {
+      const q = questionBankQuestionById(saveBtn.dataset.saveAiScript, saveBtn.dataset.saveAiRole);
+      if (q) {
+        saveRewrittenScriptToMyInterview(q, saveBtn.dataset.saveAiText, saveBtn);
+      }
+      return;
+    }
+    const retryAiBtn = event.target.closest("[data-retry-ai-question]");
+    if (retryAiBtn) {
+      startSingleQuestionAiCoaching(retryAiBtn.dataset.retryAiQuestion, retryAiBtn.dataset.retryAiRole, {
+        previousScore: Number(retryAiBtn.dataset.prevScore),
+      });
+      return;
+    }
     const button = event.target.closest(".retry-question");
     if (!button) return;
     startSingleQuestionPractice(Number(button.dataset.questionIndex), "result", button.dataset.questionRole || "process");
@@ -8674,6 +9255,7 @@ const bindSttTestControls = () => {
 window.addEventListener("load", () => {
   cacheElements();
   state.studyProgress = readStudyProgress();
+  state.todayViewedKeys = readTodayViewedKeys();
 
   renderIcons();
   bindAnswerScriptControls();
@@ -8687,7 +9269,7 @@ window.addEventListener("load", () => {
   bindInterviewControls();
   bindResultControls();
   bindSttTestControls();
-  setRecordingMode(true);
+  setCaptureMode("audio");
   state.myInterview.sets = readMyInterviewSets();
   state.myInterview.activeSetId = state.myInterview.sets[0]?.id || MY_INTERVIEW_BOOKMARK_SET_ID;
   const openedView = openRouteFromLocation();
