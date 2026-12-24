@@ -46,8 +46,8 @@ ROLE_CONFIGS = {
 }
 
 MAIN_CATEGORIES = {"포토(Lithography)", "식각(Etch)", "증착(Deposition)"}
-DIFFICULTY_ALIASES = {"실무": "실전"}
-VALID_DIFFICULTIES = {"입문", "실전", "심화", "지엽"}
+DIFFICULTY_ALIASES = {"실무": "실전", "입문": "기본"}
+VALID_DIFFICULTIES = {"기본", "실전", "심화", "지엽"}
 
 
 def normalize_text(value):
@@ -56,7 +56,7 @@ def normalize_text(value):
 
 def normalize_difficulty(value):
     text = normalize_text(value)
-    normalized = DIFFICULTY_ALIASES.get(text, text or "입문")
+    normalized = DIFFICULTY_ALIASES.get(text, text or "기본")
     if normalized not in VALID_DIFFICULTIES:
         raise ValueError(f"Unsupported difficulty: {normalized}")
     return normalized

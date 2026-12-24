@@ -231,7 +231,7 @@ create table if not exists public.questions (
   source_question_id text not null,
   category_id text references public.question_categories(id) on delete set null,
   category_name text not null,
-  difficulty text not null check (difficulty in ('입문', '실전', '심화', '지엽')),
+  difficulty text not null check (difficulty in ('기본', '실전', '심화', '지엽')),
   question_text text not null,
   answer_full text not null default '',
   answer_short text not null default '',
@@ -273,7 +273,7 @@ create table if not exists public.user_entitlements (
   user_id uuid primary key references auth.users(id) on delete cascade,
   plan text not null default 'free' check (plan in ('free', 'pass')),
   pass_expires_at timestamptz,
-  ai_credits integer not null default 2 check (ai_credits >= 0),
+  ai_credits integer not null default 1 check (ai_credits >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -398,7 +398,7 @@ begin
   end if;
 
   insert into public.user_entitlements (user_id, plan, pass_expires_at, ai_credits)
-  values (p_user_id, 'free', null, 2)
+  values (p_user_id, 'free', null, 1)
   on conflict (user_id) do nothing;
 
   select * into v_entitlement
@@ -512,7 +512,7 @@ begin
   end if;
 
   insert into public.user_entitlements (user_id, plan, pass_expires_at, ai_credits)
-  values (p_user_id, 'free', null, 2)
+  values (p_user_id, 'free', null, 1)
   on conflict (user_id) do nothing;
 
   select coalesce(ai_credits, 0) into v_current
@@ -561,7 +561,7 @@ begin
   end if;
 
   insert into public.user_entitlements (user_id, plan, pass_expires_at, ai_credits)
-  values (p_user_id, 'free', null, 2)
+  values (p_user_id, 'free', null, 1)
   on conflict (user_id) do nothing;
 
   select coalesce(ai_credits, 0) + v_amount into v_new

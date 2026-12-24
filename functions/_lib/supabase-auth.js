@@ -80,6 +80,57 @@ export const verifySupabaseUser = async (request, env) => {
   }
 };
 
+export const verifyAdminKey = (request, env) => {
+  const provided = String(request.headers.get("X-Admin-Key") || "").trim();
+  const expected = String(env.AI_ADMIN_KEY || "").trim();
+  if (!expected) {
+    return {
+      ok: false,
+      status: 503,
+      configured: false,
+      message: "Cloudflare 환경변수에 AI_ADMIN_KEY 설정이 필요합니다.",
+    };
+  }
+  if (!provided || provided !== expected) {
+    return {
+      ok: false,
+      status: 403,
+      configured: true,
+      message: "관리자 키가 일치하지 않습니다.",
+    };
+  }
+  return { ok: true, isAdmin: true, configured: true };
+};
+
+export const isAdminEmail = (email, env) => {
+  const target = String(email || "").trim().toLowerCase();
+  if (!target) return false;
+  const allowlist = String(env.ADMIN_EMAILS || "")
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+  return allowlist.includes(target);
+};
+
+export const verifyUserOrAdmin = async (request, env) => {
+  const rawAdminKey = String(request.headers.get("X-Admin-Key") || "").trim();
+  if (rawAdminKey) {
+    const adminCheck = verifyAdminKey(request, env);
+    if (!adminCheck.ok) {
+      return {
+        ok: false,
+        status: adminCheck.status,
+        message: adminCheck.message,
+      };
+    }
+    return { ok: true, isAdmin: true, user: null, token: "" };
+  }
+
+  const auth = await verifySupabaseUser(request, env);
+  if (!auth.ok) return auth;
+  return { ...auth, isAdmin: isAdminEmail(auth.user?.email, env) };
+};
+
 export const getUserEntitlement = async (userId, env) => {
   const { supabaseUrl, supabaseServiceKey } = getSupabaseEnv(env);
   if (!supabaseUrl || !supabaseServiceKey) {
@@ -115,7 +166,7 @@ export const getUserEntitlement = async (userId, env) => {
       isPremium: false,
       plan: "free",
       passExpiresAt: null,
-      aiCredits: 2,
+      aiCredits: 1,
     };
   }
 

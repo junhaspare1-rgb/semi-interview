@@ -1,3 +1,5 @@
+import { transcribeAudioWithFallback } from "../_lib/openai-stt.js";
+
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_TEXT_LENGTH = 6000;
 const SECURITY_HEADERS = {
@@ -58,33 +60,17 @@ const readOpenAiError = async (response, fallbackMessage) => {
   }
 };
 
-const transcribeAudio = async ({ apiKey, audio }) => {
-  const model = "gpt-4o-transcribe";
-  const body = new FormData();
-  body.append("file", audio, audio.name || "stt-test.webm");
-  body.append("model", model);
-  body.append("response_format", "json");
-  body.append("language", "ko");
-  body.append("temperature", "0");
-  body.append("prompt", koreanSttPrompt);
-  body.append("chunking_strategy", "auto");
-
-  const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body,
+const transcribeAudio = async ({ apiKey, env, audio }) => {
+  const { transcript, modelUsed } = await transcribeAudioWithFallback({
+    apiKey,
+    preferredModel: env?.AI_STT_MODEL || "gpt-transcribe",
+    audio,
+    fileName: audio.name || "stt-test.webm",
+    sttPrompt: koreanSttPrompt,
   });
-
-  if (!response.ok) {
-    throw new Error(await readOpenAiError(response, "음성 전사 요청에 실패했습니다."));
-  }
-
-  const payload = await response.json().catch(() => ({}));
   return {
-    transcript: cleanText(payload.text, MAX_TEXT_LENGTH),
-    model,
+    transcript,
+    model: modelUsed,
   };
 };
 
@@ -123,7 +109,7 @@ export const onRequestPost = async ({ request, env }) => {
   }
 
   try {
-    const result = await transcribeAudio({ apiKey, audio });
+    const result = await transcribeAudio({ apiKey, env, audio });
     return json({
       ok: true,
       ...result,

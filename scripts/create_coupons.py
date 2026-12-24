@@ -58,22 +58,56 @@ def upload_coupons(base_url, service_key, rows):
         raise RuntimeError(f"Coupon upload failed: HTTP {error.code} {detail}") from error
 
 
+PRESETS = {
+    "family": {
+        "days": 36500,
+        "credits": 5,
+        "prefix": "FAMILY",
+        "label": "반면뿌 패밀리 (평생 이용 + AI 면접 5회)",
+    },
+    "ai5": {
+        "days": 0,
+        "credits": 5,
+        "prefix": "AI5",
+        "label": "AI 면접 응시권 5회 충전",
+    },
+}
+
+
 def main():
     parser = argparse.ArgumentParser(description="Generate redeemable coupon codes for 반면뿌.")
+    parser.add_argument(
+        "--preset",
+        choices=sorted(PRESETS.keys()),
+        default="family",
+        help="Coupon preset: family (4,900원 평생+AI 5회) or ai5 (2,900원 AI 5회 충전)",
+    )
     parser.add_argument("--count", type=int, default=5, help="Number of coupon codes to generate")
-    parser.add_argument("--days", type=int, default=30, help="Pass duration in days")
-    parser.add_argument("--credits", type=int, default=5, help="AI interview credits granted")
+    parser.add_argument("--days", type=int, default=None, help="Override pass duration in days")
+    parser.add_argument("--credits", type=int, default=None, help="Override AI interview credits granted")
     parser.add_argument("--max-uses", type=int, default=1, help="Max redemptions per code")
-    parser.add_argument("--prefix", default="PASS30", help="Prefix for generated codes")
-    parser.add_argument("--label", default="", help="Display label stored with coupon")
+    parser.add_argument("--prefix", default=None, help="Override prefix for generated codes")
+    parser.add_argument("--label", default=None, help="Override display label stored with coupon")
     parser.add_argument("--dry-run", action="store_true", help="Print codes and SQL without uploading")
     args = parser.parse_args()
 
-    label = args.label.strip() or f"반면뿌 {args.days}일 패스 + AI {args.credits}회권"
+    preset = PRESETS[args.preset]
+    days = preset["days"] if args.days is None else args.days
+    credits = preset["credits"] if args.credits is None else args.credits
+    prefix = preset["prefix"] if args.prefix is None else args.prefix
+    label = (
+        args.label.strip()
+        if args.label is not None and args.label.strip()
+        else preset["label"]
+        if args.days is None and args.credits is None
+        else f"반면뿌 {'평생 이용' if days >= 18250 else f'{days}일 패스'} + AI 면접 {credits}회"
+        if days > 0
+        else f"AI 면접 응시권 {credits}회 충전"
+    )
     codes = set()
     rows = []
     while len(rows) < max(1, args.count):
-        code = generate_code(args.prefix)
+        code = generate_code(prefix)
         if code in codes:
             continue
         codes.add(code)
@@ -81,8 +115,8 @@ def main():
             {
                 "code": code,
                 "label": label,
-                "pass_days": max(0, args.days),
-                "ai_credits": max(0, args.credits),
+                "pass_days": max(0, days),
+                "ai_credits": max(0, credits),
                 "max_uses": max(1, args.max_uses),
                 "active": True,
             }

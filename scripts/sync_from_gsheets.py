@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "scripts" / "gsheets_config.json"
 SOURCE_DIR = ROOT / "functions" / "_data" / "source"
+DIFFICULTY_ALIASES = {"실무": "실전", "입문": "기본"}
 
 
 def parse_bool(value, default=True):
@@ -143,6 +144,7 @@ def rows_to_records(role_id, tab_cfg, rows):
         active = parse_bool(row_map.get("active"), default=True)
         is_free_override = parse_is_free_override(row_map.get("isFree"))
         difficulty = str(row_map.get("difficulty") or "").strip()
+        difficulty = DIFFICULTY_ALIASES.get(difficulty, difficulty)
         category = str(row_map.get("category") or "").strip()
         keywords = parse_keywords(row_map.get("keywords"))
         short_answer = str(row_map.get("shortAnswer") or "").strip()

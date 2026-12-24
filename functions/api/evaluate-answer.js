@@ -1,15 +1,38 @@
 import { PREMIUM_ANSWERS } from "../_data/premium-answers.js";
 import {
+  ALLOWED_AUDIO_EXTENSIONS,
+  buildDynamicSttPrompt,
+  computeTranscriptEditStats,
+  signTranscribeTicket,
+  transcribeAudioWithFallback,
+  verifyTranscribeTicket,
+} from "../_lib/openai-stt.js";
+import {
   callSupabaseRpc,
   jsonResponse,
   saveAiEvaluationReport,
-  verifySupabaseUser,
+  verifyUserOrAdmin,
 } from "../_lib/supabase-auth.js";
 
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_TEXT_LENGTH = 6000;
+const MAX_EDIT_RATIO = 0.28;
+const TICKET_TTL_MS = 30 * 60 * 1000;
+const usedTicketIds = new Map();
 
-const ALLOWED_EXTENSIONS = new Set(["webm", "mp4", "m4a", "ogg", "wav"]);
+const ALLOWED_EXTENSIONS = ALLOWED_AUDIO_EXTENSIONS;
+
+const pruneUsedTickets = () => {
+  const cutoff = Date.now() - 35 * 60 * 1000;
+  for (const [tid, ts] of usedTicketIds.entries()) {
+    if (ts < cutoff) {
+      usedTicketIds.delete(tid);
+    }
+  }
+};
+
+const ticketSecretForEnv = (env, apiKey) =>
+  `${apiKey}::${String(env.SUPABASE_SERVICE_ROLE_KEY || env.AI_ADMIN_KEY || "banmyeonppu")}`;
 
 const cleanText = (value, maxLength = MAX_TEXT_LENGTH) =>
   String(value || "")
@@ -519,23 +542,181 @@ const analyzeAnswer = async ({
 export const onRequestOptions = () => jsonResponse({ ok: true });
 
 export const onRequestPost = async ({ request, env }) => {
-  const apiKey = env.OPENAI_API_KEY;
+  const apiKey = String(env.OPENAI_API_KEY || "").trim();
   if (!apiKey) {
     return jsonResponse({ ok: false, message: "채점 서버 설정(OPENAI_API_KEY)이 필요합니다." }, 503);
   }
 
-  const auth = await verifySupabaseUser(request, env);
+  const auth = await verifyUserOrAdmin(request, env);
   if (!auth.ok) {
     return jsonResponse({ ok: false, message: auth.message }, auth.status);
+  }
+
+  const contentType = String(request.headers.get("Content-Type") || "").toLowerCase();
+  const isJsonRequest = contentType.includes("application/json");
+  const preferredSttModel = String(env.AI_STT_MODEL || "gpt-transcribe").trim();
+  const scoreModel = String(env.AI_SCORE_MODEL || "gpt-5-mini").trim();
+  const ticketSecret = ticketSecretForEnv(env, apiKey);
+  const actorUid = auth.user?.id || "admin";
+
+  const refundCreditSafely = async (targetUserId, isAdminActor) => {
+    if (isAdminActor || !targetUserId) {
+      return { refunded: false, remainingAiCredits: null };
+    }
+    try {
+      const refunded = await callSupabaseRpc(
+        "refund_ai_credit_for_user",
+        { p_user_id: targetUserId, p_amount: 1 },
+        env,
+      );
+      if (refunded?.ok && Number.isFinite(Number(refunded.remaining_credits))) {
+        return { refunded: true, remainingAiCredits: Number(refunded.remaining_credits) };
+      }
+    } catch (refundErr) {
+      console.warn("refund_ai_credit_for_user failed:", refundErr?.message || refundErr);
+    }
+    return { refunded: false, remainingAiCredits: null };
+  };
+
+  // Stage 2: Score a user-reviewed transcript using a signed one-time ticket.
+  if (isJsonRequest) {
+    let body;
+    try {
+      body = await request.json();
+    } catch (error) {
+      return jsonResponse({ ok: false, message: "올바른 JSON 요청이 아닙니다." }, 400);
+    }
+
+    const action = cleanText(body?.action || "score", 30);
+    if (action !== "score") {
+      return jsonResponse({ ok: false, message: "지원하지 않는 요청 action입니다." }, 400);
+    }
+
+    pruneUsedTickets();
+    const ticket = await verifyTranscribeTicket(body?.transcribeToken, ticketSecret);
+    if (!ticket || !ticket.tid) {
+      return jsonResponse(
+        { ok: false, code: "INVALID_TICKET", message: "전사 검증 정보가 만료되었거나 올바르지 않습니다. 다시 녹음해 주세요." },
+        400,
+      );
+    }
+    if (ticket.uid !== actorUid && !(auth.isAdmin && ticket.isAdmin)) {
+      return jsonResponse({ ok: false, message: "본인의 전사 결과만 채점할 수 있습니다." }, 403);
+    }
+    if (usedTicketIds.has(ticket.tid)) {
+      return jsonResponse({ ok: false, code: "TICKET_USED", message: "이미 채점이 완료된 답변입니다." }, 409);
+    }
+
+    const editedTranscript = cleanText(body?.transcript, MAX_TEXT_LENGTH);
+    const editStats = computeTranscriptEditStats(ticket.origTranscript, editedTranscript, MAX_EDIT_RATIO);
+    if (!editStats.allowed) {
+      return jsonResponse(
+        {
+          ok: false,
+          code: "EDIT_LIMIT_EXCEEDED",
+          editRatio: editStats.editRatio,
+          similarity: editStats.similarity,
+          message: `오타 교정 허용 범위(원문 대비 ${Math.round(MAX_EDIT_RATIO * 100)}%)를 초과했습니다. 원래 말씀하신 내용에서 잘못 인식된 전문용어 위주로만 수정해 주세요.`,
+        },
+        400,
+      );
+    }
+
+    usedTicketIds.set(ticket.tid, Date.now());
+
+    const roleId = normalizeRoleId(ticket.roleId);
+    const questionId = cleanText(ticket.questionId, 80);
+    const rolePrompt = ROLE_PROMPTS[roleId] || ROLE_PROMPTS.process;
+    const premiumKey = questionId ? `${roleId}:${questionId}` : "";
+    const authoritative = premiumKey && PREMIUM_ANSWERS ? PREMIUM_ANSWERS[premiumKey] : null;
+    const modelAnswer = cleanText(
+      authoritative?.answer || authoritative?.recommendedAnswer || authoritative?.shortAnswer || body?.modelAnswer || "",
+      MAX_TEXT_LENGTH,
+    );
+    const authoritativeKeywords = Array.isArray(authoritative?.keywords)
+      ? authoritative.keywords.map((item) => cleanText(item, 80)).filter(Boolean).slice(0, 20)
+      : [];
+    const clientKeywords = Array.isArray(body?.keywords)
+      ? body.keywords.map((item) => cleanText(item, 80)).filter(Boolean).slice(0, 20)
+      : [];
+    const keywords = authoritativeKeywords.length > 0 ? authoritativeKeywords : clientKeywords;
+
+    const speechMetrics = computeSpeechMetrics(editedTranscript, ticket.durationSeconds);
+
+    try {
+      const evaluation = await analyzeAnswer({
+        apiKey,
+        model: scoreModel,
+        graderPrompt: rolePrompt.graderPrompt,
+        transcript: editedTranscript,
+        question: ticket.question,
+        modelAnswer,
+        keywords,
+        category: ticket.category,
+        difficulty: ticket.difficulty,
+        speechMetrics,
+      });
+
+      const fullEvaluation = {
+        ...evaluation,
+        transcript: editedTranscript,
+        originalTranscript: ticket.origTranscript,
+        transcriptEdited: editStats.editRatio > 0,
+        speechMetrics,
+        model: {
+          stt: ticket.modelStt || preferredSttModel,
+          scoring: scoreModel,
+        },
+      };
+
+      const saved = auth.user?.id
+        ? await saveAiEvaluationReport(
+            {
+              user_id: auth.user.id,
+              role_id: roleId,
+              question_id: questionId,
+              category: ticket.category || "",
+              difficulty: ticket.difficulty || "",
+              question_text: ticket.question,
+              transcript: editedTranscript,
+              total_score: Math.round(Number(evaluation.totalScore) || 0),
+              evaluation_json: fullEvaluation,
+              model_stt: ticket.modelStt || preferredSttModel,
+              model_scoring: scoreModel,
+            },
+            env,
+          )
+        : null;
+
+      return jsonResponse({
+        ok: true,
+        isAdmin: Boolean(auth.isAdmin),
+        reportId: saved?.id || null,
+        evaluation: fullEvaluation,
+      });
+    } catch (error) {
+      usedTicketIds.delete(ticket.tid);
+      const refundResult = await refundCreditSafely(auth.user?.id, Boolean(ticket.isAdmin || auth.isAdmin));
+      return jsonResponse(
+        {
+          ok: false,
+          refunded: refundResult.refunded,
+          remainingAiCredits: refundResult.remainingAiCredits,
+          message: `${error?.message || "답변 분석 중 오류가 발생했습니다."}${refundResult.refunded ? " (차감된 응시권은 자동 복구되었습니다.)" : ""}`,
+        },
+        500,
+      );
+    }
   }
 
   let formData;
   try {
     formData = await request.formData();
   } catch (error) {
-    return jsonResponse({ ok: false, message: "multipart/form-data 요청만 지원합니다." }, 400);
+    return jsonResponse({ ok: false, message: "multipart/form-data 또는 JSON 요청만 지원합니다." }, 400);
   }
 
+  const action = cleanText(formData.get("action"), 30) || "full";
   const audio = formData.get("audio");
   if (!isUploadedFile(audio) || audio.size <= 0) {
     return jsonResponse({ ok: false, message: "녹음된 음성 파일이 필요합니다." }, 400);
@@ -573,77 +754,69 @@ export const onRequestPost = async ({ request, env }) => {
   const authoritativeKeywords = Array.isArray(authoritative?.keywords)
     ? authoritative.keywords.map((item) => cleanText(item, 80)).filter(Boolean).slice(0, 20)
     : [];
+  const mergedKeywords = Array.from(new Set([...authoritativeKeywords, ...clientKeywords])).slice(0, 25);
   const keywords = authoritativeKeywords.length > 0 ? authoritativeKeywords : clientKeywords;
 
   const category = cleanText(formData.get("category"), 120);
   const difficulty = cleanText(formData.get("difficulty"), 60);
   const rawDurationSeconds = formData.get("durationSeconds");
-  const sttModel = "gpt-4o-transcribe";
-  const scoreModel = env.AI_SCORE_MODEL || "gpt-5-mini";
 
-  let consumeResult;
-  try {
-    consumeResult = await callSupabaseRpc(
-      "consume_ai_credit_for_user",
-      { p_user_id: auth.user.id, p_amount: 1 },
-      env,
-    );
-  } catch (error) {
-    return jsonResponse(
-      { ok: false, message: error?.message || "크레딧 확인 중 오류가 발생했습니다." },
-      503,
-    );
-  }
+  const dynamicSttPrompt = buildDynamicSttPrompt({
+    roleId,
+    question,
+    category,
+    keywords: mergedKeywords,
+  });
 
-  if (!consumeResult?.ok) {
-    return jsonResponse(
-      {
-        ok: false,
-        code: "INSUFFICIENT_CREDITS",
-        remainingAiCredits: Number(consumeResult?.remaining_credits) || 0,
-        message: consumeResult?.message || "남은 코칭 크레딧이 부족합니다. 이용권에서 충전해 주세요.",
-      },
-      402,
-    );
-  }
-
-  let remainingAiCredits = Number(consumeResult.remaining_credits) || 0;
-
-  const refundCreditSafely = async () => {
+  let remainingAiCredits = null;
+  if (!auth.isAdmin) {
+    let consumeResult;
     try {
-      const refunded = await callSupabaseRpc(
-        "refund_ai_credit_for_user",
+      consumeResult = await callSupabaseRpc(
+        "consume_ai_credit_for_user",
         { p_user_id: auth.user.id, p_amount: 1 },
         env,
       );
-      if (refunded?.ok && Number.isFinite(Number(refunded.remaining_credits))) {
-        remainingAiCredits = Number(refunded.remaining_credits);
-        return true;
-      }
-    } catch (refundErr) {
-      console.warn("refund_ai_credit_for_user failed:", refundErr?.message || refundErr);
+    } catch (error) {
+      return jsonResponse(
+        { ok: false, message: error?.message || "AI 면접 응시권 확인 중 오류가 발생했습니다." },
+        503,
+      );
     }
-    return false;
-  };
+
+    if (!consumeResult?.ok) {
+      return jsonResponse(
+        {
+          ok: false,
+          code: "INSUFFICIENT_CREDITS",
+          remainingAiCredits: Number(consumeResult?.remaining_credits) || 0,
+          message: consumeResult?.message || "남은 AI 면접 응시권이 부족합니다. 멤버십에서 충전해 주세요.",
+        },
+        402,
+      );
+    }
+
+    remainingAiCredits = Number(consumeResult.remaining_credits) || 0;
+  }
 
   try {
-    const transcript = await transcribeAudio({
+    const { transcript, modelUsed: sttModelUsed } = await transcribeAudioWithFallback({
       apiKey,
-      model: sttModel,
+      preferredModel: preferredSttModel,
       audio,
-      ext: audioExt,
-      sttPrompt: rolePrompt.sttPrompt,
+      fileName: `answer.${audioExt}`,
+      sttPrompt: dynamicSttPrompt,
     });
 
     if (!transcript) {
-      const refunded = await refundCreditSafely();
+      const refundResult = await refundCreditSafely(auth.user?.id, Boolean(auth.isAdmin));
       return jsonResponse(
         {
           ok: false,
           code: "EMPTY_TRANSCRIPT",
-          refunded,
-          remainingAiCredits,
-          message: "목소리가 인식되지 않았습니다. 마이크 입력을 확인하고 다시 말해 보세요. (크레딧은 자동 복구되었습니다.)",
+          refunded: refundResult.refunded,
+          remainingAiCredits: refundResult.remainingAiCredits ?? remainingAiCredits,
+          message: `목소리가 인식되지 않았습니다. 마이크 입력을 확인하고 다시 말해 보세요.${refundResult.refunded ? " (응시권은 자동 복구되었습니다.)" : ""}`,
         },
         422,
       );
@@ -651,6 +824,40 @@ export const onRequestPost = async ({ request, env }) => {
 
     const speechMetrics = computeSpeechMetrics(transcript, rawDurationSeconds);
 
+    // Stage 1: Return transcript + signed ticket so user can verify/fix technical terms before scoring.
+    if (action === "transcribe") {
+      const transcribeToken = await signTranscribeTicket(
+        {
+          tid: crypto.randomUUID(),
+          uid: actorUid,
+          isAdmin: Boolean(auth.isAdmin),
+          roleId,
+          questionId,
+          question,
+          category,
+          difficulty,
+          origTranscript: transcript,
+          modelStt: sttModelUsed,
+          durationSeconds: speechMetrics.durationSeconds,
+          exp: Date.now() + TICKET_TTL_MS,
+        },
+        ticketSecret,
+      );
+
+      return jsonResponse({
+        ok: true,
+        stage: "transcribed",
+        isAdmin: Boolean(auth.isAdmin),
+        transcript,
+        modelStt: sttModelUsed,
+        speechMetrics,
+        transcribeToken,
+        remainingAiCredits,
+        maxEditRatio: MAX_EDIT_RATIO,
+      });
+    }
+
+    // Legacy single-pass fallback (action === "full").
     const evaluation = await analyzeAnswer({
       apiKey,
       model: scoreModel,
@@ -668,42 +875,45 @@ export const onRequestPost = async ({ request, env }) => {
       ...evaluation,
       speechMetrics,
       model: {
-        stt: sttModel,
+        stt: sttModelUsed,
         scoring: scoreModel,
       },
     };
 
-    const saved = await saveAiEvaluationReport(
-      {
-        user_id: auth.user.id,
-        role_id: roleId,
-        question_id: questionId,
-        category,
-        difficulty,
-        question_text: question,
-        transcript,
-        total_score: Math.round(Number(evaluation.totalScore) || 0),
-        evaluation_json: fullEvaluation,
-        model_stt: sttModel,
-        model_scoring: scoreModel,
-      },
-      env,
-    );
+    const saved = auth.user?.id
+      ? await saveAiEvaluationReport(
+          {
+            user_id: auth.user.id,
+            role_id: roleId,
+            question_id: questionId,
+            category,
+            difficulty,
+            question_text: question,
+            transcript,
+            total_score: Math.round(Number(evaluation.totalScore) || 0),
+            evaluation_json: fullEvaluation,
+            model_stt: sttModelUsed,
+            model_scoring: scoreModel,
+          },
+          env,
+        )
+      : null;
 
     return jsonResponse({
       ok: true,
+      isAdmin: Boolean(auth.isAdmin),
       remainingAiCredits,
       reportId: saved?.id || null,
       evaluation: fullEvaluation,
     });
   } catch (error) {
-    const refunded = await refundCreditSafely();
+    const refundResult = await refundCreditSafely(auth.user?.id, Boolean(auth.isAdmin));
     return jsonResponse(
       {
         ok: false,
-        refunded,
-        remainingAiCredits,
-        message: `${error?.message || "답변 분석 중 오류가 발생했습니다."}${refunded ? " (차감된 크레딧은 자동 복구되었습니다.)" : ""}`,
+        refunded: refundResult.refunded,
+        remainingAiCredits: refundResult.remainingAiCredits ?? remainingAiCredits,
+        message: `${error?.message || "답변 분석 중 오류가 발생했습니다."}${refundResult.refunded ? " (차감된 응시권은 자동 복구되었습니다.)" : ""}`,
       },
       500,
     );

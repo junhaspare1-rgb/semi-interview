@@ -49,6 +49,7 @@ ROLE_LABELS = {
 
 DIFFICULTY_RANK = {
     "실전": 0,
+    "기본": 1,
     "입문": 1,
     "심화": 2,
 }

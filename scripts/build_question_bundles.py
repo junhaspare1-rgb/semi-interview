@@ -34,7 +34,7 @@ ROLE_FILES = {
     },
 }
 
-DIFFICULTY_PRIORITY = {"입문": 0, "실전": 1, "심화": 2}
+DIFFICULTY_PRIORITY = {"기본": 0, "입문": 0, "실전": 1, "심화": 2}
 
 
 def is_active_record(record):

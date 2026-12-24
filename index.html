@@ -37,7 +37,7 @@
     <meta name="twitter:description" content="반도체 공정기술·P&T·소자·인성 면접 질문, MY 면접, 모의면접까지 한 번에 준비하세요." />
     <meta name="twitter:image" content="https://xn--e42b13ak0f.kr/og-image-20260505.png" />
     <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
-    <link rel="stylesheet" href="styles.css?v=20261225-dualcheck" />
+    <link rel="stylesheet" href="styles.css?v=20261225-ai-phase1-v2" />
     <script type="application/ld+json">
       {"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"반도체 면접 뿌수기","alternateName":"반면뿌","url":"https://xn--e42b13ak0f.kr/","inLanguage":"ko-KR"},{"@type":"Organization","name":"반도체 면접 뿌수기","alternateName":"반면뿌","url":"https://xn--e42b13ak0f.kr/","logo":"https://xn--e42b13ak0f.kr/favicon.png"},{"@type":"WebApplication","name":"반도체 면접 뿌수기 (반면뿌)","url":"https://xn--e42b13ak0f.kr/","applicationCategory":"EducationalApplication","operatingSystem":"Web","inLanguage":"ko-KR","description":"반도체 공정기술·양산기술, Package & Test, 소자, 인성 면접 질문과 모범 답안, MY 면접 세트, 모의면접 복기를 제공하는 웹 서비스입니다.","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}]}
     </script>
@@ -58,15 +58,15 @@
           y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
       })(window, document, "clarity", "script", "whfabvxf3v");
     </script>
-    <script src="data/process-questions.js?v=20260519-monetization-v2" defer></script>
-    <script src="data/package-test-questions.js?v=20260519-monetization-v2" defer></script>
-    <script src="data/personality-questions.js?v=20260519-monetization-v2" defer></script>
-    <script src="data/semiconductor-element-questions.js?v=20260519-monetization-v2" defer></script>
+    <script src="data/process-questions.js?v=20261225-basic-diff" defer></script>
+    <script src="data/package-test-questions.js?v=20261225-basic-diff" defer></script>
+    <script src="data/personality-questions.js?v=20261225-basic-diff" defer></script>
+    <script src="data/semiconductor-element-questions.js?v=20261225-basic-diff" defer></script>
     <script src="data/auth-config.js?v=20260502-auth" defer></script>
-    <script src="data/pricing-config.js?v=20260519-pricing-v3" defer></script>
+    <script src="data/pricing-config.js?v=20261225-family4900" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
-    <script src="app.js?v=20261225-pacing" defer></script>
+    <script src="app.js?v=20261225-ai-phase1-v2" defer></script>
   </head>
   <body>
     <header class="top-nav">
@@ -86,7 +86,7 @@
           </div>
         </div>
         <button type="button" data-view="home">모의 면접</button>
-        <button type="button" id="pricingNavButton" data-open-entitlement-modal="">이용권</button>
+        <button type="button" id="pricingNavButton" data-open-entitlement-modal="">멤버십</button>
         <button type="button" data-view="contact">Contact</button>
       </nav>
 
@@ -95,16 +95,25 @@
           <i data-lucide="briefcase-business"></i>
           <span>MY 면접</span>
         </button>
-        <button class="auth-nav-button" id="authButton" type="button" aria-label="로그인">
-          <i data-lucide="user-circle"></i>
-          <span id="authButtonLabel">로그인</span>
-        </button>
+        <div class="auth-nav-wrap">
+          <button class="auth-nav-button" id="authButton" type="button" aria-label="로그인">
+            <i data-lucide="user-circle"></i>
+            <span id="authButtonLabel">로그인</span>
+          </button>
+          <div class="login-nudge" id="loginNudge" role="status" aria-live="polite" hidden>
+            <button class="login-nudge-trigger" id="loginNudgeTrigger" type="button">
+              <span class="login-nudge-dot" aria-hidden="true"></span>
+              <span>가입만 해도 <strong>AI 면접 응시권 1회</strong> 증정!</span>
+            </button>
+            <button class="login-nudge-close" id="loginNudgeClose" type="button" aria-label="안내 닫기">×</button>
+          </div>
+        </div>
         <div class="account-menu" id="accountMenu" aria-hidden="true">
           <div class="account-menu-email" id="accountMenuEmail">-</div>
           <div class="account-menu-plan" id="accountMenuPlan">무료 회원</div>
           <button class="account-menu-item" id="accountMenuEntitlementButton" type="button">
             <i data-lucide="ticket"></i>
-            <span>이용권 / 쿠폰 등록</span>
+            <span>멤버십 / 쿠폰 등록</span>
           </button>
           <button class="account-menu-item account-menu-logout" id="accountMenuLogoutButton" type="button">
             <i data-lucide="log-out"></i>
@@ -123,6 +132,11 @@
       </button>
     </header>
 
+    <div class="admin-mode-bar" id="adminModeBar" hidden>
+      <span><strong>관리자 테스트 모드</strong> · 전 문항 열람 &amp; AI 면접 무제한 (응시권 미차감)</span>
+      <button type="button" id="exitAdminModeButton">모드 해제</button>
+    </div>
+
     <div class="mobile-menu-backdrop" id="mobileMenuBackdrop" aria-hidden="true"></div>
     <aside class="mobile-menu-drawer" id="mobileMenuDrawer" aria-label="모바일 메뉴" aria-hidden="true">
       <div class="mobile-menu-head">
@@ -138,7 +152,7 @@
         <button type="button" data-view="my-interview">MY 면접</button>
         <button type="button" data-view="home">모의 면접</button>
         <button type="button" data-view="contact">Contact</button>
-        <button type="button" id="mobileMenuEntitlementButton">이용권 / 쿠폰 등록</button>
+        <button type="button" id="mobileMenuEntitlementButton">멤버십 / 쿠폰 등록</button>
         <button type="button" id="mobileMenuHelpButton">개발자 메시지</button>
         <button type="button" id="mobileMenuAuthButton">로그인</button>
         <button type="button" id="mobileMenuLogoutButton" hidden>로그아웃</button>
@@ -215,11 +229,6 @@
               <i data-lucide="user-round"></i>
               <strong>인성 면접</strong>
               <span class="available">이용 가능</span>
-            </button>
-            <button class="landing-role-card" type="button" data-landing-role="circuit" data-enabled="false" role="listitem">
-              <i data-lucide="cpu"></i>
-              <strong>회로설계</strong>
-              <span>준비 중</span>
             </button>
           </div>
 
@@ -554,7 +563,6 @@
               <option value="package-test">Package &amp; Test</option>
               <option value="device">소자</option>
               <option value="personality">인성 면접</option>
-              <option value="design">회로설계 (준비중)</option>
             </select>
           </div>
 
@@ -762,7 +770,7 @@
           <main class="quick-practice-body">
             <section class="quick-practice-question-pane">
               <div class="quick-practice-meta">
-                <span class="bank-difficulty-badge beginner" id="quickPracticeDifficulty">입문</span>
+                <span class="bank-difficulty-badge beginner" id="quickPracticeDifficulty">기본</span>
                 <span id="quickPracticeCategory">공정기술</span>
                 <span class="quick-practice-status" id="quickPracticeStatusChip">연습 전</span>
               </div>
@@ -807,7 +815,7 @@
                 <div class="mode-chip-row">
                   <em>실시간 음성 분석</em>
                   <em>꼬리질문 · 40초 리라이팅</em>
-                  <em class="ai-credit-pill" id="mockAiCreditBadge">로그인 시 무료 2회 체험</em>
+                  <em class="ai-credit-pill" id="mockAiCreditBadge">로그인 시 무료 1회 체험</em>
                 </div>
               </button>
               <button class="interview-mode-card active" type="button" data-interview-mode="standard">
@@ -832,7 +840,6 @@
                   <option value="process">공정기술/양산기술</option>
                   <option value="package-test">Package &amp; Test</option>
                   <option value="device">소자</option>
-                  <option value="design">회로설계 (준비중)</option>
                 </select>
                 <i data-lucide="chevrons-down"></i>
               </div>
@@ -841,9 +848,9 @@
             <div class="field-block">
               <span class="field-label">난이도</span>
               <div class="rigor-grid" role="group" aria-label="평가 난이도">
-                <button class="rigor-card" type="button" data-rigor="입문">
-                  <strong>입문</strong>
-                  <span>기본 개념 위주</span>
+                <button class="rigor-card" type="button" data-rigor="기본">
+                  <strong>기본</strong>
+                  <span>핵심 개념 위주</span>
                 </button>
                 <button class="rigor-card active" type="button" data-rigor="실전">
                   <strong>실전</strong>
@@ -955,7 +962,7 @@
               </span>
               <h2>어떻게 활용하면 좋나요?</h2>
               <p>
-                입문/실전/심화 난이도로 반복 연습하고, 답변 후 답변 예시와 키워드를 비교해보세요. 녹화 복기로 말의 구조와 전달력도 함께 점검할 수 있어요.
+                기본/실전/심화 난이도로 반복 연습하고, 답변 후 답변 예시와 키워드를 비교해보세요. 녹화 복기로 말의 구조와 전달력도 함께 점검할 수 있어요.
               </p>
             </article>
           </div>
@@ -1105,6 +1112,12 @@
                 <div class="mic-meter" aria-label="마이크 입력 레벨">
                   <span id="micLevel"></span>
                 </div>
+                <div class="mic-device-field">
+                  <label for="micDeviceSelect">입력 마이크 선택</label>
+                  <select id="micDeviceSelect">
+                    <option value="">기본 마이크 (시스템 설정)</option>
+                  </select>
+                </div>
               </article>
 
               <article class="device-check-item">
@@ -1131,6 +1144,27 @@
               </article>
             </aside>
           </section>
+
+          <section class="stt-preflight-card" id="sttPreflightCard" hidden aria-labelledby="sttPreflightTitle">
+            <div class="stt-preflight-head">
+              <div>
+                <div class="stt-preflight-badges">
+                  <span class="stt-preflight-pill">사전 음성 인식 체크</span>
+                  <span class="stt-preflight-free">무료 · 응시권 미차감</span>
+                </div>
+                <h3 id="sttPreflightTitle">면접 시작 전, 내 마이크가 반도체 용어를 잘 인식하는지 5초만 확인해 보세요</h3>
+              </div>
+              <button class="black-button stt-preflight-btn" id="sttPreflightButton" type="button">
+                <i data-lucide="mic"></i>
+                <span id="sttPreflightButtonLabel">5초 테스트 녹음</span>
+              </button>
+            </div>
+            <div class="stt-preflight-script-box">
+              <span>테스트 문장 (그대로 읽어보세요)</span>
+              <p id="sttPreflightScript">“CVD와 ALD의 차이는 박막의 스텝커버리지와 균일도입니다.”</p>
+            </div>
+            <div class="stt-preflight-result" id="sttPreflightResult" hidden aria-live="polite"></div>
+          </section>
         </div>
       </section>
 
@@ -1152,7 +1186,7 @@
             <div class="question-panel">
               <div class="question-meta">
                 <span id="questionProgress">1 / 5</span>
-                <span id="rigorLabel">입문</span>
+                <span id="rigorLabel">기본</span>
                 <button class="interview-tts-btn" id="interviewTtsButton" type="button" aria-label="질문 음성으로 듣기" title="질문 음성으로 듣기">
                   <i data-lucide="volume-2"></i>
                   <span>질문 듣기</span>
@@ -1256,7 +1290,7 @@
             </article>
             <article>
               <span>난이도</span>
-              <strong id="summaryRigor">입문</strong>
+              <strong id="summaryRigor">기본</strong>
             </article>
           </section>
 
@@ -1610,11 +1644,11 @@
     <div class="exit-modal" id="aiAdminModal" aria-hidden="true">
       <section class="exit-dialog ai-admin-dialog" role="dialog" aria-modal="true" aria-labelledby="aiAdminTitle">
         <p class="module-label">관리자 확인</p>
-        <h2 id="aiAdminTitle">AI 모의면접 파일럿 접근</h2>
-        <p>AI 모의면접은 현재 내부 테스트용입니다. 관리자 키를 입력해야 입장할 수 있습니다.</p>
+        <h2 id="aiAdminTitle">관리자 테스트 모드</h2>
+        <p>Cloudflare 환경변수에 설정한 AI_ADMIN_KEY를 입력하면 로그인·응시권 차감 없이 전 문항과 AI 모의면접을 자유롭게 테스트할 수 있습니다.</p>
         <label class="admin-key-field" for="aiAdminKeyInput">
-          <span>관리자 키</span>
-          <input id="aiAdminKeyInput" type="password" inputmode="numeric" autocomplete="off" placeholder="관리자 키 입력" />
+          <span>관리자 키 (AI_ADMIN_KEY)</span>
+          <input id="aiAdminKeyInput" type="password" autocomplete="off" placeholder="AI_ADMIN_KEY 입력" />
         </label>
         <p class="admin-key-status" id="aiAdminStatus" aria-live="polite"></p>
         <div class="exit-actions">
@@ -1734,10 +1768,10 @@
       <section class="exit-dialog entitlement-dialog" role="dialog" aria-modal="true" aria-labelledby="entitlementTitle">
         <div class="help-dialog-head">
           <div>
-            <p class="module-label" id="entitlementEyebrow">오픈 얼리버드 특가</p>
-            <h2 id="entitlementTitle">반면뿌 패스 이용권</h2>
+            <p class="module-label" id="entitlementEyebrow">반면뿌 패밀리 · 평생 이용</p>
+            <h2 id="entitlementTitle">커피 한 잔으로 반면뿌의 모든 기능을 사용해보세요</h2>
           </div>
-          <button class="icon-close" id="closeEntitlementButton" type="button" aria-label="이용권 창 닫기">
+          <button class="icon-close" id="closeEntitlementButton" type="button" aria-label="멤버십 창 닫기">
             <i data-lucide="x"></i>
           </button>
         </div>
@@ -1746,32 +1780,32 @@
 
         <div class="entitlement-status-card">
           <div>
-            <span class="entitlement-status-label">현재 이용권</span>
+            <span class="entitlement-status-label">현재 상태</span>
             <strong class="entitlement-plan-badge" id="entitlementPlanBadge">무료 회원</strong>
-            <p class="entitlement-expiry" id="entitlementExpiryText">쿠폰 코드를 등록하면 즉시 활성화됩니다.</p>
+            <p class="entitlement-expiry" id="entitlementExpiryText" hidden></p>
           </div>
           <div class="entitlement-credit-box">
-            <span>AI 크레딧</span>
+            <span>AI 면접 응시권</span>
             <strong id="entitlementCreditsText">0회</strong>
           </div>
         </div>
 
-        <div class="entitlement-plan-grid" id="entitlementPlanGrid" role="radiogroup" aria-label="이용권 선택"></div>
+        <div class="entitlement-plan-grid" id="entitlementPlanGrid" role="radiogroup" aria-label="상품 선택"></div>
 
         <div class="entitlement-compare-wrap" id="entitlementCompareTable"></div>
 
         <button class="black-button entitlement-buy-button" id="entitlementBuyButton" type="button">
-          <span>30일 패스 14,900원 구매하기</span>
+          <span>반면뿌 패밀리 4,900원 시작하기</span>
           <i data-lucide="arrow-right"></i>
         </button>
-        <p class="entitlement-trust-note">1회 결제 · 자동결제 없음 · 쿠폰 입력 즉시 해금</p>
+        <p class="entitlement-trust-note">1회 결제 · 자동결제 없음 · 쿠폰 코드 입력 즉시 적용</p>
 
         <details class="coupon-details" id="couponRedeemDetails">
           <summary>이미 쿠폰 코드가 있으신가요? 등록하기</summary>
           <form class="coupon-redeem-form" id="couponRedeemForm">
-            <label for="couponCodeInput">이용권 쿠폰 코드</label>
+            <label for="couponCodeInput">쿠폰 코드</label>
             <div class="coupon-redeem-row">
-              <input id="couponCodeInput" type="text" maxlength="40" placeholder="예: PASS30-XXXX-XXXX" autocomplete="off" spellcheck="false" />
+              <input id="couponCodeInput" type="text" maxlength="40" placeholder="예: FAMILY-XXXX-XXXX" autocomplete="off" spellcheck="false" />
               <button class="black-button" id="couponRedeemButton" type="submit">등록하기</button>
             </div>
             <p class="coupon-redeem-status" id="couponRedeemStatus" aria-live="polite"></p>
