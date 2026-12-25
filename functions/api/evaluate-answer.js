@@ -18,15 +18,25 @@ const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_TEXT_LENGTH = 6000;
 const MAX_EDIT_RATIO = 0.28;
 const TICKET_TTL_MS = 30 * 60 * 1000;
+const SESSION_TOKEN_TTL_MS = 90 * 60 * 1000;
+const MAX_SESSION_SLOTS = 7;
 const usedTicketIds = new Map();
+const sessionSlotUsage = new Map();
 
 const ALLOWED_EXTENSIONS = ALLOWED_AUDIO_EXTENSIONS;
 
 const pruneUsedTickets = () => {
-  const cutoff = Date.now() - 35 * 60 * 1000;
+  const now = Date.now();
+  const ticketCutoff = now - 35 * 60 * 1000;
   for (const [tid, ts] of usedTicketIds.entries()) {
-    if (ts < cutoff) {
+    if (ts < ticketCutoff) {
       usedTicketIds.delete(tid);
+    }
+  }
+  const sessionCutoff = now - 95 * 60 * 1000;
+  for (const [sid, entry] of sessionSlotUsage.entries()) {
+    if (!entry || entry.createdAt < sessionCutoff) {
+      sessionSlotUsage.delete(sid);
     }
   }
 };
@@ -730,7 +740,10 @@ export const onRequestPost = async ({ request, env }) => {
     } catch (error) {
       usedTicketIds.delete(ticket.tid);
       const isAdminActor = Boolean(ticket.isAdmin || auth.isAdmin);
-      const refundResult = await refundCreditSafely(auth.user?.id, isAdminActor);
+      const canRefund = !isAdminActor && ticket.creditOwner === true;
+      const refundResult = canRefund
+        ? await refundCreditSafely(auth.user?.id, false)
+        : { refunded: false, remainingAiCredits: null };
       const baseMessage = isAdminActor
         ? (error?.message || "답변 분석 중 오류가 발생했습니다.")
         : "일시적인 AI 분석 오류로 채점을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.";
@@ -798,6 +811,16 @@ export const onRequestPost = async ({ request, env }) => {
   const difficulty = cleanText(formData.get("difficulty"), 60);
   const rawDurationSeconds = formData.get("durationSeconds");
 
+  const rawSessionId = cleanText(formData.get("sessionId"), 64);
+  const rawSessionSlot = formData.get("sessionSlot");
+  const parsedSlot = rawSessionSlot === null || rawSessionSlot === "" ? 0 : Number(rawSessionSlot);
+  const slotIndex = Number.isInteger(parsedSlot) && parsedSlot >= 0 && parsedSlot < MAX_SESSION_SLOTS ? parsedSlot : 0;
+  const parsedMaxSlots = Number(formData.get("maxSessionSlots"));
+  const rawMaxSlots = Number.isFinite(parsedMaxSlots)
+    ? Math.min(MAX_SESSION_SLOTS, Math.max(1, Math.floor(parsedMaxSlots)))
+    : MAX_SESSION_SLOTS;
+  const incomingSessionToken = cleanText(formData.get("sessionCreditToken"), 2000);
+
   const dynamicSttPrompt = buildDynamicSttPrompt({
     roleId,
     question,
@@ -805,36 +828,116 @@ export const onRequestPost = async ({ request, env }) => {
     keywords: mergedKeywords,
   });
 
+  pruneUsedTickets();
+
   let remainingAiCredits = null;
-  if (!auth.isAdmin) {
-    let consumeResult;
-    try {
-      consumeResult = await callSupabaseRpc(
-        "consume_ai_credit_for_user",
-        { p_user_id: auth.user.id, p_amount: 1 },
-        env,
-      );
-    } catch (error) {
-      return jsonResponse(
-        { ok: false, message: error?.message || "AI 면접 응시권 확인 중 오류가 발생했습니다." },
-        503,
-      );
-    }
+  let consumedCreditOnThisRequest = false;
+  let activeSessionId = "";
+  let activeSessionToken = "";
+  let activeSessionMaxSlots = rawMaxSlots;
 
-    if (!consumeResult?.ok) {
-      return jsonResponse(
-        {
-          ok: false,
-          code: "INSUFFICIENT_CREDITS",
-          remainingAiCredits: Number(consumeResult?.remaining_credits) || 0,
-          message: consumeResult?.message || "남은 AI 면접 응시권이 부족합니다. 멤버십에서 충전해 주세요.",
-        },
-        402,
-      );
-    }
+  if (incomingSessionToken) {
+    const sessionPayload = await verifyTranscribeTicket(incomingSessionToken, ticketSecret);
+    if (
+      sessionPayload &&
+      sessionPayload.kind === "session_credit" &&
+      sessionPayload.sid &&
+      Number(sessionPayload.exp) > Date.now() &&
+      (sessionPayload.uid === actorUid || (auth.isAdmin && sessionPayload.isAdmin))
+    ) {
+      const tokenMaxSlots = Math.min(MAX_SESSION_SLOTS, Math.max(1, Number(sessionPayload.maxSlots) || MAX_SESSION_SLOTS));
+      if (slotIndex >= tokenMaxSlots) {
+        return jsonResponse(
+          {
+            ok: false,
+            code: "INSUFFICIENT_CREDITS",
+            message: "이 응시권 세션의 허용 문항 수를 초과했습니다. 새 면접을 시작해 주세요.",
+          },
+          402,
+        );
+      }
 
-    remainingAiCredits = Number(consumeResult.remaining_credits) || 0;
+      let usage = sessionSlotUsage.get(sessionPayload.sid);
+      if (!usage) {
+        usage = { createdAt: Date.now(), slots: new Map() };
+        sessionSlotUsage.set(sessionPayload.sid, usage);
+      }
+      const prevCount = usage.slots.get(slotIndex) || 0;
+      const isNewSlot = prevCount === 0;
+      if ((isNewSlot && usage.slots.size >= tokenMaxSlots) || prevCount >= 3) {
+        return jsonResponse(
+          {
+            ok: false,
+            code: "INSUFFICIENT_CREDITS",
+            message: "이 응시권 세션의 허용 문항 수를 초과했습니다. 새 면접을 시작해 주세요.",
+          },
+          402,
+        );
+      }
+      usage.slots.set(slotIndex, prevCount + 1);
+      activeSessionId = sessionPayload.sid;
+      activeSessionToken = incomingSessionToken;
+      activeSessionMaxSlots = tokenMaxSlots;
+    }
   }
+
+  if (!activeSessionToken) {
+    if (!auth.isAdmin) {
+      let consumeResult;
+      try {
+        consumeResult = await callSupabaseRpc(
+          "consume_ai_credit_for_user",
+          { p_user_id: auth.user.id, p_amount: 1 },
+          env,
+        );
+      } catch (error) {
+        return jsonResponse(
+          { ok: false, message: error?.message || "AI 면접 응시권 확인 중 오류가 발생했습니다." },
+          503,
+        );
+      }
+
+      if (!consumeResult?.ok) {
+        return jsonResponse(
+          {
+            ok: false,
+            code: "INSUFFICIENT_CREDITS",
+            remainingAiCredits: Number(consumeResult?.remaining_credits) || 0,
+            message: consumeResult?.message || "남은 AI 면접 응시권이 부족합니다. 멤버십에서 충전해 주세요.",
+          },
+          402,
+        );
+      }
+
+      consumedCreditOnThisRequest = true;
+      remainingAiCredits = Number(consumeResult.remaining_credits) || 0;
+    }
+
+    activeSessionId = /^[-a-zA-Z0-9_]{8,64}$/.test(rawSessionId) ? rawSessionId : crypto.randomUUID();
+    activeSessionMaxSlots = rawMaxSlots;
+    const usage = { createdAt: Date.now(), slots: new Map([[slotIndex, 1]]) };
+    sessionSlotUsage.set(activeSessionId, usage);
+    activeSessionToken = await signTranscribeTicket(
+      {
+        kind: "session_credit",
+        sid: activeSessionId,
+        uid: actorUid,
+        isAdmin: Boolean(auth.isAdmin),
+        maxSlots: activeSessionMaxSlots,
+        exp: Date.now() + SESSION_TOKEN_TTL_MS,
+      },
+      ticketSecret,
+    );
+  }
+
+  const releaseSessionOnFailure = async () => {
+    if (consumedCreditOnThisRequest && activeSessionId) {
+      sessionSlotUsage.delete(activeSessionId);
+      activeSessionToken = "";
+      return refundCreditSafely(auth.user?.id, Boolean(auth.isAdmin));
+    }
+    return { refunded: false, remainingAiCredits: null };
+  };
 
   try {
     const { transcript, modelUsed: sttModelUsed } = await transcribeAudioWithFallback({
@@ -846,7 +949,7 @@ export const onRequestPost = async ({ request, env }) => {
     });
 
     if (!transcript) {
-      const refundResult = await refundCreditSafely(auth.user?.id, Boolean(auth.isAdmin));
+      const refundResult = await releaseSessionOnFailure();
       return jsonResponse(
         {
           ok: false,
@@ -868,6 +971,7 @@ export const onRequestPost = async ({ request, env }) => {
           tid: crypto.randomUUID(),
           uid: actorUid,
           isAdmin: Boolean(auth.isAdmin),
+          creditOwner: Boolean(consumedCreditOnThisRequest && activeSessionMaxSlots === 1),
           roleId,
           questionId,
           question,
@@ -889,6 +993,7 @@ export const onRequestPost = async ({ request, env }) => {
         modelStt: sttModelUsed,
         speechMetrics,
         transcribeToken,
+        sessionCreditToken: activeSessionToken,
         remainingAiCredits,
         maxEditRatio: MAX_EDIT_RATIO,
       });
@@ -945,7 +1050,7 @@ export const onRequestPost = async ({ request, env }) => {
     });
   } catch (error) {
     const isAdminActor = Boolean(auth.isAdmin);
-    const refundResult = await refundCreditSafely(auth.user?.id, isAdminActor);
+    const refundResult = await releaseSessionOnFailure();
     const baseMessage = isAdminActor
       ? (error?.message || "답변 분석 중 오류가 발생했습니다.")
       : "일시적인 AI 분석 오류로 채점을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.";

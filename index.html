@@ -834,18 +834,54 @@
             <h2>2. 직무 및 상세 설정</h2>
 
             <div class="field-block">
-              <label id="panel-title" for="targetRole">직무 선택</label>
-              <div class="select-wrap">
-                <select id="targetRole">
-                  <option value="process">공정기술/양산기술</option>
-                  <option value="package-test">Package &amp; Test</option>
-                  <option value="device">소자</option>
-                </select>
-                <i data-lucide="chevrons-down"></i>
+              <span class="field-label" id="panel-title">직무 선택</span>
+              <input id="targetRole" type="hidden" value="process" />
+              <div class="mock-role-grid" id="mockRoleGrid" role="radiogroup" aria-labelledby="panel-title">
+                <button class="mock-role-card active" type="button" role="radio" aria-checked="true" data-mock-role="process">
+                  <i data-lucide="settings-2"></i>
+                  <strong>공정기술/양산기술</strong>
+                  <span class="available" data-mock-role-caption="process">이용 가능</span>
+                </button>
+                <button class="mock-role-card" type="button" role="radio" aria-checked="false" data-mock-role="package-test">
+                  <i data-lucide="layers"></i>
+                  <strong>Package &amp; Test</strong>
+                  <span class="available" data-mock-role-caption="package-test">이용 가능</span>
+                </button>
+                <button class="mock-role-card" type="button" role="radio" aria-checked="false" data-mock-role="device">
+                  <i data-lucide="atom"></i>
+                  <strong>소자</strong>
+                  <span class="available" data-mock-role-caption="device">이용 가능</span>
+                </button>
+                <button class="mock-role-card" type="button" role="radio" aria-checked="false" data-mock-role="personality">
+                  <i data-lucide="user-round"></i>
+                  <strong>인성 면접</strong>
+                  <span class="available" data-mock-role-caption="personality">이용 가능</span>
+                </button>
               </div>
             </div>
 
-            <div class="field-block">
+            <div class="field-block process-unit-field" id="processUnitField">
+              <div class="process-unit-head">
+                <div class="process-unit-copy">
+                  <span class="field-label">특정 공정에 대한 연습이 필요한가요? 아래에서 선택하세요. (장비사 등)</span>
+                  <p class="process-unit-sub">다중 선택 가능 · 선택 시 해당 공정 위주로 출제되며 반도체 기초이론 1~2문항이 함께 섞여 출제됩니다.</p>
+                </div>
+                <button class="process-unit-clear" id="clearProcessUnitsButton" type="button" hidden>선택 초기화</button>
+              </div>
+              <div class="process-unit-grid" id="processUnitGrid" role="group" aria-label="세부 공정 다중 선택">
+                <button class="process-unit-chip" type="button" data-process-unit="wafer" aria-pressed="false">웨이퍼 제조</button>
+                <button class="process-unit-chip" type="button" data-process-unit="photo" aria-pressed="false">포토</button>
+                <button class="process-unit-chip" type="button" data-process-unit="etch" aria-pressed="false">에치</button>
+                <button class="process-unit-chip" type="button" data-process-unit="deposition" aria-pressed="false">증착</button>
+                <button class="process-unit-chip" type="button" data-process-unit="metal" aria-pressed="false">금속배선</button>
+                <button class="process-unit-chip" type="button" data-process-unit="clean" aria-pressed="false">세정</button>
+                <button class="process-unit-chip" type="button" data-process-unit="implant" aria-pressed="false">이온 주입</button>
+                <button class="process-unit-chip" type="button" data-process-unit="cmp" aria-pressed="false">CMP</button>
+                <button class="process-unit-chip" type="button" data-process-unit="oxidation" aria-pressed="false">산화</button>
+              </div>
+            </div>
+
+            <div class="field-block" id="mockRigorField">
               <span class="field-label">난이도</span>
               <div class="rigor-grid" role="group" aria-label="평가 난이도">
                 <button class="rigor-card" type="button" data-rigor="기본">
@@ -861,9 +897,10 @@
                   <span>복합 문제 해결</span>
                 </button>
               </div>
+              <p class="rigor-personality-note" id="rigorPersonalityNote" hidden>인성 면접은 난이도 구분 없이 전체 질문에서 고르게 출제됩니다.</p>
             </div>
 
-            <div class="mock-detail-row configurable-field">
+            <div class="mock-detail-row configurable-field" id="standardDetailRow">
               <div class="field-block question-count-field">
                 <label for="questionCount">질문 수</label>
                 <div class="unit-input">
@@ -897,6 +934,30 @@
                     <option value="5">5분</option>
                   </select>
                   <i data-lucide="chevrons-down"></i>
+                </div>
+              </div>
+            </div>
+
+            <div class="ai-preset-summary" id="aiPresetSummary" hidden aria-label="AI 모의면접 문항 및 시간 구성">
+              <div class="ai-preset-head">
+                <strong>실전 면접 구성 · 총 7문항</strong>
+                <span class="ai-preset-badge">응시권 1회 · 풀세트 진행</span>
+              </div>
+              <div class="ai-preset-grid">
+                <div class="ai-preset-card">
+                  <span class="ai-preset-order">1번 문항</span>
+                  <strong>1분 자기소개 · 1개</strong>
+                  <em>준비 15초 · 답변 1분</em>
+                </div>
+                <div class="ai-preset-card is-accent">
+                  <span class="ai-preset-order">2 ~ 6번 문항</span>
+                  <strong>직무 면접 · 5개</strong>
+                  <em>준비 15초 · 답변 각 2분</em>
+                </div>
+                <div class="ai-preset-card">
+                  <span class="ai-preset-order">7번 문항</span>
+                  <strong>인성 면접 · 1개</strong>
+                  <em>준비 15초 · 답변 2분</em>
                 </div>
               </div>
             </div>
@@ -1184,8 +1245,9 @@
 
           <section class="question-stage" aria-label="면접 질문">
             <div class="question-panel">
-              <div class="question-meta">
+              <div class="question-meta" id="questionMeta">
                 <span id="questionProgress">1 / 5</span>
+                <span class="question-section-badge" id="questionSectionBadge" hidden>직무 면접</span>
                 <span id="rigorLabel">기본</span>
                 <button class="interview-tts-btn" id="interviewTtsButton" type="button" aria-label="질문 음성으로 듣기" title="질문 음성으로 듣기">
                   <i data-lucide="volume-2"></i>
@@ -1196,12 +1258,18 @@
                   <span>문제 신고</span>
                 </button>
               </div>
+              <div class="interview-intro-stage" id="interviewIntroBanner" hidden aria-live="polite">
+                <p class="interview-intro-text">5초 후 모의면접이 시작됩니다.</p>
+              </div>
               <p class="question-text" id="questionText">
                 1. 포토 공정에서 DOF(Depth Of Focus)를 개선하기 위한 방안을 얘기해주세요.
               </p>
               <div class="answer-pacing-bar" id="answerPacingBar" hidden>
                 <div class="answer-pacing-head">
-                  <span id="answerPacingHint">결론부터 두괄식으로 꺼내 보세요</span>
+                  <div class="answer-pacing-title">
+                    <strong class="pacing-phase-badge" id="pacingPhaseBadge">답변 준비!</strong>
+                    <span id="answerPacingHint">핵심 결론과 키워드를 먼저 떠올려 보세요</span>
+                  </div>
                   <span id="answerElapsedLabel">00:00</span>
                 </div>
                 <div class="answer-pacing-track" aria-hidden="true">
@@ -1209,7 +1277,7 @@
                   <span class="pacing-marker" style="left: 33.3%;"></span>
                   <span class="pacing-marker" style="left: 75%;"></span>
                 </div>
-                <div class="pacing-zones" aria-hidden="true">
+                <div class="pacing-zones" id="answerPacingZones" aria-hidden="true">
                   <span>결론 (두괄식)</span>
                   <span>원리 · 근거</span>
                   <span>마무리</span>
