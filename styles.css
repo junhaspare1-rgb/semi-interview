@@ -699,6 +699,11 @@ body.question-filter-open {
   word-break: keep-all;
 }
 
+.landing-copy p:not(.landing-eyebrow) strong {
+  color: #020617;
+  font-weight: 800;
+}
+
 .landing-role-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
