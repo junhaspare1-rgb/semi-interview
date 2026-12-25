@@ -1049,16 +1049,16 @@ const syncMockAiCreditUi = () => {
 
   if (badge) {
     if (adminUnlocked) {
-      badge.textContent = "관리자 모드 · 무제한 테스트";
+      badge.textContent = "관리자 · 무제한";
       badge.dataset.tone = "ready";
     } else if (!signedIn) {
-      badge.textContent = "로그인 시 무료 1회 체험";
+      badge.textContent = "가입 시 1회 무료";
       badge.dataset.tone = "info";
     } else if (credits > 0) {
-      badge.textContent = `남은 AI 응시권 ${credits}회 · 1회 7문항 풀세트`;
+      badge.textContent = `남은 응시권 ${credits}회`;
       badge.dataset.tone = "ready";
     } else {
-      badge.textContent = "AI 응시권 0회 · 충전 필요";
+      badge.textContent = "남은 응시권 0회";
       badge.dataset.tone = "empty";
     }
   }
