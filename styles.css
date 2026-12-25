@@ -13311,10 +13311,167 @@ body.my-questions-active .site-footer {
   flex-wrap: wrap;
 }
 
+.stt-preflight-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
 .stt-preflight-result-head strong {
   font-size: 13.5px;
   font-weight: 900;
   color: #0f172a;
+}
+
+.stt-low-help-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid #dc2626;
+  background: #ffffff;
+  color: #b91c1c;
+  font-size: 12.5px;
+  line-height: 1;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.stt-low-help-btn:hover {
+  background: #b91c1c;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.stt-low-help-dialog {
+  width: min(540px, calc(100vw - 32px));
+  max-height: min(86vh, 720px);
+  overflow-y: auto;
+  display: grid;
+  gap: 18px;
+}
+
+.stt-low-help-dialog h2 {
+  font-size: 20px;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.stt-help-reasons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.stt-help-reasons li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 13px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.stt-help-num {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: 900;
+  margin-top: 1px;
+}
+
+.stt-help-reasons strong {
+  display: block;
+  color: #0f172a;
+  font-size: 14.5px;
+  font-weight: 900;
+  margin-bottom: 4px;
+}
+
+.stt-help-reasons p {
+  margin: 0;
+  color: #475569;
+  font-size: 13.5px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+
+.stt-help-tips {
+  padding: 15px 16px;
+  border: 1px solid #dbeafe;
+  border-radius: 12px;
+  background: #f8fbff;
+  display: grid;
+  gap: 10px;
+}
+
+.stt-help-tips h3 {
+  margin: 0;
+  color: #1d4ed8;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+}
+
+.stt-help-tips ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 7px;
+}
+
+.stt-help-tips li {
+  position: relative;
+  padding-left: 18px;
+  color: #334155;
+  font-size: 13.5px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+
+.stt-help-tips li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: #2563eb;
+  font-weight: 900;
+}
+
+.stt-help-tips li strong {
+  color: #0f172a;
+  font-weight: 800;
+}
+
+.stt-help-tips li em {
+  font-style: normal;
+  font-weight: 700;
+  color: #1e40af;
+}
+
+.stt-low-help-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.stt-low-help-actions .black-button {
+  min-width: 120px;
 }
 
 .stt-preflight-model {

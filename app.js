@@ -670,6 +670,9 @@ const cacheElements = () => {
     "sttPreflightButtonLabel",
     "sttPreflightScript",
     "sttPreflightResult",
+    "sttLowHelpModal",
+    "closeSttLowHelpButton",
+    "confirmSttLowHelpButton",
     "adminModeBar",
     "exitAdminModeButton",
     "questionProgress",
@@ -4626,7 +4629,20 @@ const setPreflightButtonState = ({ recording = false, busy = false, label = "테
   }
 };
 
-const renderPreflightResult = ({ tone = "warn", title = "", transcript = "", model = "", matchedTerms = [], missedTerms = [], tip = "" }) => {
+const showSttLowHelpModal = () => {
+  if (!elements.sttLowHelpModal) return;
+  elements.sttLowHelpModal.classList.add("open");
+  elements.sttLowHelpModal.setAttribute("aria-hidden", "false");
+  renderIcons();
+};
+
+const hideSttLowHelpModal = () => {
+  if (!elements.sttLowHelpModal) return;
+  elements.sttLowHelpModal.classList.remove("open");
+  elements.sttLowHelpModal.setAttribute("aria-hidden", "true");
+};
+
+const renderPreflightResult = ({ tone = "warn", title = "", transcript = "", model = "", matchedTerms = [], missedTerms = [], tip = "", showLowHelp = false }) => {
   const el = elements.sttPreflightResult;
   if (!el) return;
   el.hidden = false;
@@ -4638,9 +4654,15 @@ const renderPreflightResult = ({ tone = "warn", title = "", transcript = "", mod
           ${missedTerms.map((term) => `<span class="miss">✕ ${escapeHtml(term)}</span>`).join("")}
         </div>`
       : "";
+  const helpButtonHtml = showLowHelp
+    ? `<button class="stt-low-help-btn" type="button" data-open-stt-low-help aria-label="음성 인식률이 낮습니다 메시지가 뜨는 이유 보기" title="이유 및 해결 팁 보기">?</button>`
+    : "";
   el.innerHTML = `
     <div class="stt-preflight-result-head">
-      <strong>${escapeHtml(title)}</strong>
+      <div class="stt-preflight-title-row">
+        <strong>${escapeHtml(title)}</strong>
+        ${helpButtonHtml}
+      </div>
     </div>
     ${transcript ? `<p class="stt-preflight-transcript">“${escapeHtml(transcript)}”</p>` : ""}
     ${termsHtml}
@@ -4783,6 +4805,7 @@ const stopSttPreflightRecording = async ({ cancel = false } = {}) => {
         matchedTerms: payload.matchedTerms,
         missedTerms: payload.missedTerms,
         tip: "노트북 내장 마이크나 주변 소음 영향이 클 수 있습니다. 위에서 다른 입력 마이크를 선택하거나 조용한 곳에서 다시 시도해 주세요.",
+        showLowHelp: true,
       });
     }
   } catch (error) {
@@ -10900,6 +10923,7 @@ const bindInterviewControls = () => {
     if (event.key === "Escape") {
       hideAccountMenu();
       closeMobileMenu();
+      hideSttLowHelpModal();
     }
   });
   elements.closeAuthButton.addEventListener("click", hideAuthModal);
@@ -11082,6 +11106,18 @@ window.addEventListener("load", () => {
     }
   });
   elements.sttPreflightButton?.addEventListener("click", handleSttPreflightClick);
+  elements.sttPreflightResult?.addEventListener("click", (event) => {
+    if (event.target.closest("[data-open-stt-low-help]")) {
+      showSttLowHelpModal();
+    }
+  });
+  elements.closeSttLowHelpButton?.addEventListener("click", hideSttLowHelpModal);
+  elements.confirmSttLowHelpButton?.addEventListener("click", hideSttLowHelpModal);
+  elements.sttLowHelpModal?.addEventListener("click", (event) => {
+    if (event.target === elements.sttLowHelpModal) {
+      hideSttLowHelpModal();
+    }
+  });
   elements.exitAdminModeButton?.addEventListener("click", exitAdminMode);
   if (navigator.mediaDevices?.addEventListener) {
     navigator.mediaDevices.addEventListener("devicechange", () => {

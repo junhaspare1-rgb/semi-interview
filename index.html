@@ -1845,6 +1845,59 @@
       </section>
     </div>
 
+    <div class="exit-modal" id="sttLowHelpModal" aria-hidden="true">
+      <section class="exit-dialog stt-low-help-dialog" role="dialog" aria-modal="true" aria-labelledby="sttLowHelpTitle">
+        <div class="help-dialog-head">
+          <div>
+            <p class="module-label">음성 인식 가이드</p>
+            <h2 id="sttLowHelpTitle">"음성 인식률이 낮습니다" 메시지가 뜨는 이유</h2>
+          </div>
+          <button class="icon-close" id="closeSttLowHelpButton" type="button" aria-label="음성 인식 안내 닫기">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <ol class="stt-help-reasons">
+          <li>
+            <span class="stt-help-num">1</span>
+            <div>
+              <strong>마이크 성능 및 입력 거리</strong>
+              <p>노트북 내장 마이크는 입과 거리가 멀어 목소리가 작게 녹음되거나 울림이 섞여, 반도체 전문용어·약어가 뭉개지기 쉽습니다.</p>
+            </div>
+          </li>
+          <li>
+            <span class="stt-help-num">2</span>
+            <div>
+              <strong>시끄러운 주변 환경</strong>
+              <p>카페 소음, 에어컨·선풍기 바람 소리, 키보드 소리, 빈 방의 울림(에코)이 함께 들어가면 발음 경계가 흐려져 인식 정확도가 떨어집니다.</p>
+            </div>
+          </li>
+          <li>
+            <span class="stt-help-num">3</span>
+            <div>
+              <strong>빠른 말속도 및 약어 발음</strong>
+              <p>말이 너무 빠르거나 말끝을 흐리면 단어가 잘려 인식되며, CVD·ALD·MOSFET 같은 영문 약어를 빠르게 이어 말하면 일반 한글 단어로 오인식될 수 있습니다.</p>
+            </div>
+          </li>
+        </ol>
+
+        <section class="stt-help-tips" aria-label="음성 인식률을 높이기 위한 TIP">
+          <h3>음성 인식률을 높이기 위한 TIP</h3>
+          <ul>
+            <li><strong>이어폰·외장 마이크 사용</strong> · 노트북 내장 마이크보다 입에 가까운 이어폰·헤드셋 마이크가 인식률이 훨씬 높습니다.</li>
+            <li><strong>입과 마이크 거리 15~20cm 유지</strong> · 너무 멀면 음량이 작고, 너무 가까우면 숨소리·파열음이 섞입니다.</li>
+            <li><strong>입력 마이크 선택 확인</strong> · 화면 상단 <em>[입력 마이크 선택]</em>에서 사용 중인 마이크가 올바르게 선택됐는지 확인하세요.</li>
+            <li><strong>영문 약어는 또박또박 끊어서 발음</strong> · C-V-D, A-L-D처럼 약어 앞뒤로 살짝 호흡을 두면 전문용어 인식률이 크게 올라갑니다.</li>
+            <li><strong>조용한 공간에서 테스트</strong> · 주변 잡음이 적은 방이나 스터디룸에서 테스트하면 실전 면접 전사 품질도 함께 좋아집니다.</li>
+          </ul>
+        </section>
+
+        <div class="stt-low-help-actions">
+          <button class="black-button" id="confirmSttLowHelpButton" type="button">확인했어요</button>
+        </div>
+      </section>
+    </div>
+
     <div class="exit-modal" id="helpModal" aria-hidden="true">
       <section class="exit-dialog help-dialog" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
         <div class="help-dialog-head">
