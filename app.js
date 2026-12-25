@@ -132,6 +132,7 @@ const state = {
   sttPreflight: {
     recording: false,
     busy: false,
+    completed: false,
     recorder: null,
     timerId: null,
     countdownId: null,
@@ -1082,13 +1083,13 @@ const syncMockRoleCards = () => {
     const caption = card.querySelector("[data-mock-role-caption]");
     if (caption) {
       if (disabled) {
+        caption.hidden = false;
         caption.textContent = "AI 세트에 기본 포함";
         caption.classList.remove("available");
       } else {
-        const count = questionBankQuestionsForRole(roleId).filter((q) => !q.questionMasked || isPremiumUser()).length;
-        const total = questionBankQuestionsForRole(roleId).length;
-        caption.textContent = total > 0 ? `${total}개 질문` : `${count}개 질문`;
-        caption.classList.add("available");
+        caption.hidden = true;
+        caption.textContent = "";
+        caption.classList.remove("available");
       }
     }
   });
@@ -1997,6 +1998,20 @@ const syncStartAvailability = () => {
   }
 };
 
+const syncEnterInterviewButton = () => {
+  const btn = elements.enterInterviewButton;
+  if (!btn) return;
+  const requiresPreflight = state.interviewMode === "ai";
+  const blocked = requiresPreflight && !state.sttPreflight.completed;
+  btn.disabled = blocked;
+  btn.setAttribute("aria-disabled", String(blocked));
+  const label = btn.querySelector("span");
+  if (label) {
+    label.textContent = blocked ? "음성 체크 후 입장" : "면접 입장";
+  }
+  btn.title = blocked ? "사전 음성 인식 체크를 완료해야 입장할 수 있습니다." : "";
+};
+
 const syncCheckViewMode = () => {
   const isAudioOnly = state.captureMode !== "video";
   elements.checkView?.classList.toggle("check-mode-audio", isAudioOnly);
@@ -2035,6 +2050,7 @@ const syncCheckViewMode = () => {
     const scriptText = PREFLIGHT_SCRIPTS_BY_ROLE[roleKey] || PREFLIGHT_SCRIPTS_BY_ROLE.process;
     elements.sttPreflightScript.textContent = `“${scriptText}”`;
   }
+  syncEnterInterviewButton();
 };
 
 const setCaptureMode = (mode) => {
@@ -2325,18 +2341,12 @@ const showStartEnvironmentModal = (options = {}) => {
   if (isAiMode && !ensureAiInterviewAccess()) {
     return;
   }
-  const remainingCredits = Math.max(0, Number(state.entitlement.aiCredits) || 0);
   const voiceOnly = state.captureMode !== "video";
-  const adminUnlocked = isAiAdminUnlocked();
   elements.startEnvironmentTitle.textContent = isAiMode
     ? "음성 답변 코칭 안내 및 동의"
     : "반면뿌는 PC 환경에 최적화되어 있습니다.";
   elements.startEnvironmentDescription.textContent = isAiMode
-    ? `${voiceOnly ? "웹캠 없이 마이크만 사용해 바로 시작합니다." : "영상·음성으로 복기하며 답변 음성을 분석합니다."}\n실전 구성: 1분 자기소개(1) + 직무(5) + 인성(1) · 총 7문항 (준비 15초 · 자기소개 1분 / 직무·인성 각 2분)\n${
-        adminUnlocked
-          ? "관리자 테스트 모드로 응시권이 차감되지 않습니다. 녹음 후 전사문을 먼저 확인하고 오타 교정 뒤 채점을 진행할 수 있습니다."
-          : `종료 후 답변 음성을 전사해 확인한 뒤 채점합니다. (응시권 1회로 7문항 풀세트 진행 · 현재 ${remainingCredits}회 · 무음/오류 시 자동 복구)`
-      }`
+    ? (voiceOnly ? "웹캠 없이 마이크만 사용해 바로 시작합니다." : "영상·음성으로 복기하며 답변 음성을 분석합니다.")
     : "모바일 환경에서는 카메라 권한, 녹화 저장, 복기 기능이 기기와 브라우저 환경에 따라 제한될 수 있습니다.\n원활한 모의면접을 위해 PC 크롬 환경을 권장합니다.";
   elements.startEnvironmentConsentLabel.hidden = !isAiMode;
   elements.startEnvironmentConsent.checked = false;
@@ -2411,7 +2421,20 @@ const confirmStartEnvironment = () => {
   startInterview();
 };
 
-const enterInterview = () => {
+const enterInterview = (options = {}) => {
+  if (!options.bypassPreflight && state.interviewMode === "ai" && !state.sttPreflight.completed) {
+    syncEnterInterviewButton();
+    if (elements.sttPreflightCard) {
+      elements.sttPreflightCard.hidden = false;
+      elements.sttPreflightCard.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    renderPreflightResult({
+      tone: "warn",
+      title: "사전 음성 인식 체크를 먼저 완료해 주세요",
+      tip: "아래 테스트 문장을 읽고 음성 인식이 확인되면 면접 입장 버튼이 활성화됩니다.",
+    });
+    return;
+  }
   if (state.sttPreflight.recording) {
     stopSttPreflightRecording({ cancel: true });
   }
@@ -4590,6 +4613,8 @@ const stopSttPreflightRecording = async ({ cancel = false } = {}) => {
     }
     const payload = await response.json().catch(() => null);
     if (!response.ok || !payload?.ok) {
+      state.sttPreflight.completed = false;
+      syncEnterInterviewButton();
       renderPreflightResult({
         tone: "low",
         title: payload?.message || "사전 음성 인식 테스트에 실패했습니다.",
@@ -4597,6 +4622,9 @@ const stopSttPreflightRecording = async ({ cancel = false } = {}) => {
       });
       return;
     }
+
+    state.sttPreflight.completed = true;
+    syncEnterInterviewButton();
 
     if (payload.quality === "good") {
       renderPreflightResult({
@@ -9476,7 +9504,7 @@ const renderAiEvaluationDetail = (result = {}, { question = null, previousScore 
       <summary>원문 전사문 · 5개 항목 세부 점수 보기</summary>
       <div class="ai-detail-inner">
         <div class="ai-transcript">
-          <h4>들린 그대로 전사문</h4>
+          <h4>원문 전사문</h4>
           <p>${escapeHtml(result.transcript || "전사문이 없습니다.")}</p>
         </div>
         <div class="ai-rubric-grid">
@@ -10918,6 +10946,8 @@ window.addEventListener("load", () => {
   bindSttTestControls();
   elements.micDeviceSelect?.addEventListener("change", async () => {
     state.selectedMicDeviceId = elements.micDeviceSelect.value || "";
+    state.sttPreflight.completed = false;
+    syncEnterInterviewButton();
     if (hasLiveAudioTrack()) {
       stopAudioStream();
       await ensureAudioStream().catch(() => {});
