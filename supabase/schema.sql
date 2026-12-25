@@ -231,7 +231,7 @@ create table if not exists public.questions (
   source_question_id text not null,
   category_id text references public.question_categories(id) on delete set null,
   category_name text not null,
-  difficulty text not null check (difficulty in ('입문', '실전', '심화', '지엽')),
+  difficulty text not null check (difficulty in ('기본', '실전', '심화', '지엽')),
   question_text text not null,
   answer_full text not null default '',
   answer_short text not null default '',
@@ -273,10 +273,14 @@ create table if not exists public.user_entitlements (
   user_id uuid primary key references auth.users(id) on delete cascade,
   plan text not null default 'free' check (plan in ('free', 'pass')),
   pass_expires_at timestamptz,
-  ai_credits integer not null default 2 check (ai_credits >= 0),
+  ai_credits integer not null default 1 check (ai_credits >= 0),
+  is_early_member boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.user_entitlements
+  add column if not exists is_early_member boolean not null default false;
 
 alter table public.user_entitlements enable row level security;
 
@@ -398,7 +402,7 @@ begin
   end if;
 
   insert into public.user_entitlements (user_id, plan, pass_expires_at, ai_credits)
-  values (p_user_id, 'free', null, 2)
+  values (p_user_id, 'free', null, 1)
   on conflict (user_id) do nothing;
 
   select * into v_entitlement
@@ -452,3 +456,138 @@ $$;
 
 revoke all on function public.redeem_coupon_for_user(uuid, text) from public, anon, authenticated;
 grant execute on function public.redeem_coupon_for_user(uuid, text) to service_role;
+
+-- ============================================================================
+-- Step 2: AI Mock Interview Credits & Evaluation Report History
+-- ============================================================================
+
+create table if not exists public.ai_evaluation_reports (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role_id text not null default 'process',
+  question_id text not null default '',
+  category text not null default '',
+  difficulty text not null default '',
+  question_text text not null,
+  transcript text not null default '',
+  total_score integer not null default 0,
+  evaluation_json jsonb not null default '{}'::jsonb,
+  model_stt text not null default '',
+  model_scoring text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists ai_evaluation_reports_user_created_idx
+  on public.ai_evaluation_reports (user_id, created_at desc);
+
+alter table public.ai_evaluation_reports enable row level security;
+
+drop policy if exists "ai_evaluation_reports_select_own" on public.ai_evaluation_reports;
+create policy "ai_evaluation_reports_select_own"
+  on public.ai_evaluation_reports
+  for select
+  using (auth.uid() = user_id);
+
+drop policy if exists "ai_evaluation_reports_delete_own" on public.ai_evaluation_reports;
+create policy "ai_evaluation_reports_delete_own"
+  on public.ai_evaluation_reports
+  for delete
+  using (auth.uid() = user_id);
+
+grant select, delete on public.ai_evaluation_reports to authenticated;
+grant select, insert, update, delete on public.ai_evaluation_reports to service_role;
+
+create or replace function public.consume_ai_credit_for_user(
+  p_user_id uuid,
+  p_amount integer default 1
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_amount integer := greatest(1, coalesce(p_amount, 1));
+  v_current integer;
+  v_new integer;
+begin
+  if p_user_id is null then
+    return jsonb_build_object('ok', false, 'remaining_credits', 0, 'message', '로그인이 필요합니다.');
+  end if;
+
+  insert into public.user_entitlements (user_id, plan, pass_expires_at, ai_credits)
+  values (p_user_id, 'free', null, 1)
+  on conflict (user_id) do nothing;
+
+  select coalesce(ai_credits, 0) into v_current
+  from public.user_entitlements
+  where user_id = p_user_id
+  for update;
+
+  if v_current < v_amount then
+    return jsonb_build_object(
+      'ok', false,
+      'remaining_credits', v_current,
+      'message', '남은 AI 크레딧이 부족합니다.'
+    );
+  end if;
+
+  v_new := v_current - v_amount;
+
+  update public.user_entitlements
+  set
+    ai_credits = v_new,
+    updated_at = now()
+  where user_id = p_user_id;
+
+  return jsonb_build_object(
+    'ok', true,
+    'remaining_credits', v_new
+  );
+end;
+$$;
+
+create or replace function public.refund_ai_credit_for_user(
+  p_user_id uuid,
+  p_amount integer default 1
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_amount integer := greatest(1, coalesce(p_amount, 1));
+  v_new integer;
+begin
+  if p_user_id is null then
+    return jsonb_build_object('ok', false, 'remaining_credits', 0, 'message', '로그인이 필요합니다.');
+  end if;
+
+  insert into public.user_entitlements (user_id, plan, pass_expires_at, ai_credits)
+  values (p_user_id, 'free', null, 1)
+  on conflict (user_id) do nothing;
+
+  select coalesce(ai_credits, 0) + v_amount into v_new
+  from public.user_entitlements
+  where user_id = p_user_id
+  for update;
+
+  update public.user_entitlements
+  set
+    ai_credits = v_new,
+    updated_at = now()
+  where user_id = p_user_id;
+
+  return jsonb_build_object(
+    'ok', true,
+    'remaining_credits', v_new
+  );
+end;
+$$;
+
+revoke all on function public.consume_ai_credit_for_user(uuid, integer) from public, anon, authenticated;
+grant execute on function public.consume_ai_credit_for_user(uuid, integer) to service_role;
+
+revoke all on function public.refund_ai_credit_for_user(uuid, integer) from public, anon, authenticated;
+grant execute on function public.refund_ai_credit_for_user(uuid, integer) to service_role;

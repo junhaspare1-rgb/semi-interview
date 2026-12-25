@@ -46,7 +46,7 @@ def build_records(source):
                 "jobRole": "인성 면접",
                 "category": category or "미분류",
                 "group": "other",
-                "difficulty": "입문",
+                "difficulty": "기본",
                 "question": question,
                 "questionType": "personality",
                 "recommendedAnswer": normalize_text(sheet.cell(row, columns["권장 답변"]).value),

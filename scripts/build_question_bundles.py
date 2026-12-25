@@ -34,7 +34,7 @@ ROLE_FILES = {
     },
 }
 
-DIFFICULTY_PRIORITY = {"입문": 0, "실전": 1, "심화": 2}
+DIFFICULTY_PRIORITY = {"기본": 0, "입문": 0, "실전": 1, "심화": 2}
 
 
 def is_active_record(record):
@@ -70,9 +70,24 @@ def pick_free_keys_for_role(role_id, records, target_ratio=0.35):
     active = [(idx, r) for idx, r in enumerate(records) if is_active_record(r)]
     target_count = max(1, round(len(active) * target_ratio)) if active else 0
 
+    forced_free = set()
+    forced_locked = set()
+    auto_items = []
     cat_order = []
     buckets = defaultdict(list)
+
     for idx, r in active:
+        key = f"{role_id}:{r.get('id')}"
+        override = r.get("isFreeOverride")
+        if override is True:
+            forced_free.add(key)
+            continue
+        if override is False:
+            forced_locked.add(key)
+            continue
+        auto_items.append((idx, r))
+
+    for idx, r in auto_items:
         cat = str(r.get("category") or "기타").strip()
         if cat not in buckets:
             cat_order.append(cat)
@@ -82,7 +97,7 @@ def pick_free_keys_for_role(role_id, records, target_ratio=0.35):
     for cat in cat_order:
         buckets[cat].sort()
 
-    selected = set()
+    selected = set(forced_free)
     pointers = {cat: 0 for cat in cat_order}
     while len(selected) < target_count:
         progressed = False
@@ -153,6 +168,7 @@ def build_bundles():
                 premium_answers[key] = entry
 
             pub = dict(record)
+            pub.pop("isFreeOverride", None)
             pub["isFree"] = bool(is_free)
             pub["hasFullAnswer"] = bool(full_answer)
 

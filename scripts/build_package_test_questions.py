@@ -7,6 +7,7 @@ from openpyxl import load_workbook
 
 DIFFICULTY_ALIASES = {
     "실무": "실전",
+    "입문": "기본",
 }
 REQUIRED_HEADERS = {
     "No.": "id",
@@ -25,7 +26,7 @@ def normalize_text(value):
 
 def normalize_difficulty(value):
     text = normalize_text(value)
-    return DIFFICULTY_ALIASES.get(text, text or "입문")
+    return DIFFICULTY_ALIASES.get(text, text or "기본")
 
 
 def split_keywords(value):

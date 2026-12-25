@@ -1,0 +1,43 @@
+window.BANMYEONPPU_PRICING_CONFIG = {
+  earlyBirdLabel: "반면뿌 패밀리 · 평생 이용",
+  modalTitle: "커피 한 잔으로 반면뿌의 모든 기능을 사용해보세요",
+  plans: [
+    {
+      id: "family-lifetime",
+      kind: "family",
+      name: "반면뿌 패밀리",
+      badge: "평생 이용",
+      durationLabel: "평생 이용 + 프리미엄 AI 면접 5회 응시권 + 분석 리포트",
+      subtitle: "딱 한 번 결제",
+      price: 4900,
+      aiCredits: 5,
+      ctaLabel: "반면뿌 패밀리 4,900원 시작하기",
+      features: [
+        "전 직무 449문항 · 40초/2분 모범 답안 평생 열람",
+        "인성 면접 권장·피해야 할 답변 전체 공개",
+        "MY 면접 세트 무제한 생성 & 면접장용 PDF 출력",
+        "AI 음성 모의면접 응시권 5회 기본 포함",
+      ],
+      checkoutUrl: "https://www.latpeed.com/products/UlXyY",
+    },
+    {
+      id: "ai-pack-5",
+      kind: "addon",
+      name: "AI 면접 응시권 5회",
+      badge: "추가 충전",
+      durationLabel: "유효기간 없음 · 1회 580원",
+      subtitle: "기본 5회 소진 후 추가 연습용",
+      price: 2900,
+      aiCredits: 5,
+      ctaLabel: "AI 면접 응시권 5회 2,900원 충전하기",
+      features: [
+        "AI 음성 모의면접 응시권 5회 즉시 충전",
+        "답변 전사 · 항목별 점수 · 문장별 첨삭 · 예상 꼬리질문",
+        "무음·인식 오류 시 응시권 자동 복구",
+        "반면뿌 패밀리 · 무료 회원 모두 코드 등록 가능",
+      ],
+      checkoutUrl: "https://www.latpeed.com/products/UlXyY",
+    },
+  ],
+  fallbackCheckoutUrl: "https://www.latpeed.com/products/UlXyY",
+};

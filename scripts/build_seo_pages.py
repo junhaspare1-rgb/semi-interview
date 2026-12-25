@@ -49,6 +49,7 @@ ROLE_LABELS = {
 
 DIFFICULTY_RANK = {
     "실전": 0,
+    "기본": 1,
     "입문": 1,
     "심화": 2,
 }
@@ -337,7 +338,10 @@ def base_head(page):
   <meta name="description" content="{html_escape(page["description"])}" />
   <link rel="canonical" href="{html_escape(canonical)}" />
   <link rel="alternate" type="application/rss+xml" title="반도체 면접 뿌수기 RSS" href="{SITE_URL}/rss.xml" />
-  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="icon" href="/favicon.ico?v=20261224" sizes="any" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261224" />
+  <link rel="icon" type="image/png" sizes="180x180" href="/favicon.png?v=20261224" />
+  <link rel="apple-touch-icon" href="/favicon.png?v=20261224" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ko_KR" />
   <meta property="og:site_name" content="반면뿌" />
@@ -486,7 +490,7 @@ def render_related_guides(page, pages_by_slug, all_pages):
 
 def header():
     return """<header class="top-nav seo-target-nav">
-  <a class="brand" href="/"><span>반</span>도체 <span>면</span>접 <span>뿌</span>수기</a>
+  <a class="brand" href="/"><img class="brand-mark" src="/favicon.svg?v=20261224" alt="" width="30" height="30" aria-hidden="true" /><span class="brand-wordmark"><span>반</span>도체 <span>면</span>접 <span>뿌</span>수기</span></a>
   <nav class="main-nav" aria-label="주요 메뉴">
     <a href="/questions">질문 모음</a>
     <a href="/my-interview">MY 면접</a>

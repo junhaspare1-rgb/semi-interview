@@ -73,7 +73,7 @@ def record_from_row(row, role_config):
         "jobRole": metadata.get("jobRole") or role_config["jobRole"],
         "category": row.get("category_name") or "기타",
         "group": metadata.get("group") or "other",
-        "difficulty": row.get("difficulty") or "입문",
+        "difficulty": "기본" if row.get("difficulty") == "입문" else (row.get("difficulty") or "기본"),
         "question": row.get("question_text") or "",
         "answer": row.get("answer_full") or "",
         "keywords": [str(keyword).strip() for keyword in keywords if str(keyword).strip()],

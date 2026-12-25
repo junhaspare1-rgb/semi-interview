@@ -1,5 +1,15 @@
 # 반면뿌 개발 핸드오프
 
+## 프로젝트 핵심 원칙 (North Star)
+
+PROJECT 반면뿌는 반도체 기업의 면접장에서 실제로 어려움을 겪는 취업준비생들을 위해 만들어진 앱이다. 모든 개선·구현 과정은 아래 5가지 원칙을 따른다.
+
+1. 반도체 면접을 준비하는 취준생들에게 가장 유용하고 실질적인 도움을 줄 수 있는 방법을 따른다.
+2. 단순히 명목만 존재하는 기능보다, 정교하고 퀄리티 높은 결과물을 제공한다.
+3. 사용자가 이 사이트 내에 오래 머물도록 한다.
+4. UI/UX를 설계할 때는 최대한 사용자 친화적이고 트렌디함을 따라간다.
+5. 사용하는 문구들에서 "AI 티"를 지운다.
+
 ## 프로젝트 위치
 
 - 로컬 프로젝트: `C:\Users\김준하\Documents\Codex\2026-04-25\ai-1-1-2-3-ai`
@@ -42,27 +52,28 @@
 - `data/personality-questions.js/json`: 인성 면접 질문
 - `data/auth-config.js`: Supabase public config를 Cloudflare API에서 주입받는 클라이언트 설정
 
-## 원본 엑셀 위치
+## 원본 질문·답변 관리 (Google Sheets 마스터)
 
-원본 질문 파일은 프로젝트 밖에서 관리한다.
+질문·답변 원본은 이제 로컬 엑셀 대신 **비공개 구글 시트**에서 관리한다.
 
-- 폴더: `C:\Users\김준하\OneDrive\Desktop\김준하\005. Coding\03. Codex\PJT 반면뿌\Q&A`
-- 공정기술: `QnA_공정기술.xlsx`
-- Package & Test: `Q&A_Package&Test.xlsx`
-- 인성 면접: `QnA_인성면접.xlsx`
+- 시트 이름: `반면뿌 질문·답변 마스터 (원본)` *(반드시 **비공개** 유지!)*
+- 시트 URL: `https://docs.google.com/spreadsheets/d/161zWd5yzqr_h2kulwq0FnqqT6ZD01BNokV7FW3yXmjQ/edit`
+- 탭 구성: `사용가이드`, `공정기술` (`process`), `패키지테스트` (`package-test`), `소자` (`device`), `인성면접` (`personality`)
+- 설정 파일: `scripts/gsheets_config.json`
 
-엑셀 수정 후 반영 흐름:
+구글 시트 수정 후 사이트 반영 흐름:
 
-1. 해당 빌드 스크립트 실행
-   - `python -B scripts\build_process_questions.py`
-   - `python -B scripts\build_package_test_questions.py`
-   - `python -B scripts\build_personality_questions.py`
+1. 원스톱 동기화 및 빌드
+   - `python -B scripts\sync_from_gsheets.py` *(구글 시트 → `functions/_data/source/*.json` → `build_question_bundles.py` → `build_seo_pages.py`)*
+   - 에이전트 실행 환경에서는 `gsheets` CLI로 4개 탭을 JSON으로 읽은 뒤 `--from-json-dir <폴더>` 옵션으로 안전하게 검증·반영할 수 있다.
 2. 필요 시 Supabase 업로드
    - `python -B scripts\supabase_push_questions.py`
 3. 로컬 검증
    - `node --check app.js`
    - `git diff --check`
-4. 커밋/푸시, 필요 시 `release` 병합/푸시
+4. `main`에 커밋/푸시 (`release` 병합/푸시는 사용자가 명시적으로 요청할 때만)
+
+*(레거시 원본 엑셀 파일들은 백업용으로 OneDrive `PJT 반면뿌\Q&A` 폴더에 그대로 보존 — 삭제/이동 금지)*
 
 ## Supabase / 서버 기능
 
@@ -134,7 +145,7 @@ git checkout main
 
 주의:
 
-- 사용자가 명시적으로 요청하기 전에는 `release` 푸시를 자동으로 하지 않는다.
+- 사용자가 명시적으로 요청하기 전에는 **`main` 푸시 및 `release` 병합/푸시(실제 사이트 배포)를 자동으로 하지 않는다.** 로컬 수정 후 사용자가 직접 로컬 미리보기(`http://localhost:4173`)로 확인한 뒤 요청할 때만 커밋·푸시한다.
 - API 키, Supabase service key, OpenAI key는 프론트 코드에 넣지 않는다.
 - 원본 엑셀은 삭제하거나 이동하지 않는다.
 - 사용자가 VS Code에서 수정한 내용이 있으면 먼저 `git status`/diff로 확인하고 덮어쓰지 않는다.

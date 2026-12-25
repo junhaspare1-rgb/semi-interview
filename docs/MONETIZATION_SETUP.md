@@ -31,6 +31,8 @@
 
 ```powershell
 python -B scripts\create_coupons.py --count 5 --days 30 --credits 5 --prefix PASS30
+# 7일 벼락치기 쿠폰 예시
+python -B scripts\create_coupons.py --count 5 --days 7 --credits 0 --prefix PASS7 --label "반면뿌 7일 벼락치기"
 ```
 
 - 환경변수 없이 실행하면 **쿠폰 코드 목록**과 **Supabase SQL Editor용 `INSERT` 문**이 출력됩니다.
@@ -50,15 +52,59 @@ python -B scripts\create_coupons.py --count 5 --days 30 --credits 5 --prefix PAS
 
 ---
 
-## 5. 질문 데이터 수정 후 반영 흐름
+## 5. 질문 데이터 수정 후 반영 흐름 (구글 시트 마스터)
 
-원본 질문 JSON은 이제 공개 폴더가 아닌 `functions/_data/source/`에 보관됩니다.
-질문을 수정한 뒤에는 아래 2개 명령어를 순서대로 실행하세요.
+원본 질문·답변은 이제 **비공개 구글 시트**(`반면뿌 질문·답변 마스터 (원본)`)에서 관리합니다.
+*(시트 공유 설정은 반드시 **`나만 보기(비공개)`**로 유지하세요!)*
+
+- 설정 파일: [scripts/gsheets_config.json](../scripts/gsheets_config.json)
+- 동기화 스크립트: [scripts/sync_from_gsheets.py](../scripts/sync_from_gsheets.py)
+- 시트 수정 후 한 번에 반영:
 
 ```powershell
-python -B scripts\build_question_bundles.py
-python -B scripts\build_seo_pages.py
+python -B scripts\sync_from_gsheets.py
 ```
 
-- `build_question_bundles.py`: 무료(~35%)·유료 공개 JS 번들과 서버 전용 프리미엄 답안 파일(`functions/_data/premium-answers.js`) 생성
-- `build_seo_pages.py`: 13개 SEO 가이드 HTML, `sitemap.xml`, `rss.xml` 재생성
+- `isFree` 컬럼 옵션:
+  - `AUTO` (기본): 카테고리별 ~35% 자동 무료 배정
+  - `TRUE`: 무조건 무료 공개
+  - `FALSE`: 무조건 유료(패스 전용)
+- `sync_from_gsheets.py`는 아래 작업을 자동으로 순서대로 실행합니다.
+  1. 구글 시트 4개 탭(`공정기술`, `패키지테스트`, `소자`, `인성면접`) → `functions/_data/source/*.json` 갱신
+  2. `build_question_bundles.py`: 공개용 번들(`data/*.js`) + 서버 전용 답안(`functions/_data/premium-answers.js`) 생성
+  3. `build_seo_pages.py`: 13개 SEO 가이드 HTML, `sitemap.xml`, `rss.xml` 재생성
+
+*(로컬 JSON만 수정한 경우 기존처럼 `build_question_bundles.py` → `build_seo_pages.py`만 실행해도 됩니다.)*
+
+---
+
+## 6. 결제 링크(크몽·스마트스토어·오픈채팅) 연결 방법
+
+[data/pricing-config.js](../data/pricing-config.js) 파일에서 각 상품의 `checkoutUrl` 한 줄에 판매 링크만 붙여넣고 배포하면 `[구매하기]` 버튼이 즉시 해당 결제 페이지로 연결됩니다.
+
+```js
+{
+  id: "pass-30",
+  name: "30일 패스",
+  ...
+  checkoutUrl: "https://kmong.com/gig/여기에-상품주소",
+}
+```
+
+- `checkoutUrl`이 비어 있으면 버튼 클릭 시 **얼리버드 구매 알림 이메일 접수 폼**이 자동으로 펼쳐집니다. *(기존 `/api/waitlist` 저장소 활용)*
+- 구매 완료 후 쿠폰 코드를 전달하면 사용자가 하단 `이미 쿠폰 코드가 있으신가요?`를 열어 바로 등록할 수 있습니다.
+
+---
+
+## 7. AI 모의면접 정식화 (2단계) 추가 체크리스트
+
+1. **Supabase SQL Editor**에서 [supabase/schema.sql](../supabase/schema.sql) 하단의 **Step 2** 블록(또는 전체 SQL)을 실행합니다.
+   - `ai_evaluation_reports` (AI 채점 결과 저장 테이블)
+   - `consume_ai_credit_for_user` (원자적 크레딧 1회 차감)
+   - `refund_ai_credit_for_user` (오류 시 자동 1회 복구)
+   - 신규 가입 기본 AI 체험 크레딧: **2회**
+2. **Cloudflare Pages** → `Settings` → `Variables and Secrets`에 아래 값이 **Production**에 등록되어 있는지 확인합니다.
+   - `OPENAI_API_KEY` (필수)
+   - `SUPABASE_SERVICE_ROLE_KEY` (필수)
+   - `AI_SCORE_MODEL` (선택, 기본값 `gpt-5-mini`)
+3. 참고: 숨겨진 `/#stt-test` 페이지(`/api/stt-test`)는 기존처럼 `AI_ADMIN_KEY` 관리자 키로 보호됩니다.

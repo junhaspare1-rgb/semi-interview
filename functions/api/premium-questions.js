@@ -1,12 +1,28 @@
 import { PREMIUM_ANSWERS } from "../_data/premium-answers.js";
-import { getUserEntitlement, jsonResponse, verifySupabaseUser } from "../_lib/supabase-auth.js";
+import { getUserEntitlement, jsonResponse, verifyUserOrAdmin } from "../_lib/supabase-auth.js";
 
 export const onRequestOptions = () => jsonResponse({ ok: true });
 
 export const onRequestGet = async ({ request, env }) => {
-  const auth = await verifySupabaseUser(request, env);
+  const auth = await verifyUserOrAdmin(request, env);
   if (!auth.ok) {
     return jsonResponse({ ok: false, message: auth.message }, auth.status);
+  }
+
+  if (auth.isAdmin) {
+    return jsonResponse({
+      ok: true,
+      answers: PREMIUM_ANSWERS,
+      count: Object.keys(PREMIUM_ANSWERS).length,
+      entitlement: {
+        configured: true,
+        isPremium: true,
+        isAdmin: true,
+        plan: "pass",
+        passExpiresAt: null,
+        aiCredits: 999,
+      },
+    });
   }
 
   try {
@@ -19,7 +35,7 @@ export const onRequestGet = async ({ request, env }) => {
     }
     if (!entitlement.isPremium) {
       return jsonResponse(
-        { ok: false, message: "전체 질문과 2분 심화 답안은 패스 이용권이 필요합니다." },
+        { ok: false, message: "전체 질문과 2분 심화 답안은 반면뿌 패밀리 멤버십이 필요합니다." },
         403,
       );
     }
