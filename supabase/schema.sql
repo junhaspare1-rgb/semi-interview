@@ -274,9 +274,13 @@ create table if not exists public.user_entitlements (
   plan text not null default 'free' check (plan in ('free', 'pass')),
   pass_expires_at timestamptz,
   ai_credits integer not null default 1 check (ai_credits >= 0),
+  is_early_member boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.user_entitlements
+  add column if not exists is_early_member boolean not null default false;
 
 alter table public.user_entitlements enable row level security;
 

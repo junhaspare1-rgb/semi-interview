@@ -156,6 +156,7 @@ const state = {
     loaded: false,
     configured: true,
     isPremium: false,
+    isEarlyMember: false,
     plan: "free",
     passExpiresAt: null,
     aiCredits: 0,
@@ -673,6 +674,10 @@ const cacheElements = () => {
     "sttLowHelpModal",
     "closeSttLowHelpButton",
     "confirmSttLowHelpButton",
+    "earlyMemberModal",
+    "closeEarlyMemberButton",
+    "closeEarlyMemberFooterButton",
+    "earlyMemberTryAiButton",
     "adminModeBar",
     "exitAdminModeButton",
     "questionProgress",
@@ -3090,6 +3095,7 @@ const resetEntitlementState = () => {
   state.entitlement.loaded = false;
   state.entitlement.configured = true;
   state.entitlement.isPremium = false;
+  state.entitlement.isEarlyMember = false;
   state.entitlement.plan = "free";
   state.entitlement.passExpiresAt = null;
   state.entitlement.aiCredits = 0;
@@ -3099,32 +3105,74 @@ const resetEntitlementState = () => {
   renderActiveAnswerScriptView();
 };
 
+const EARLY_MEMBER_SEEN_PREFIX = "banmyeonppu_early_member_seen_v1:";
+
+const showEarlyMemberModal = () => {
+  if (!elements.earlyMemberModal) return;
+  hideLoginNudge();
+  elements.earlyMemberModal.classList.add("open");
+  elements.earlyMemberModal.setAttribute("aria-hidden", "false");
+  renderIcons();
+};
+
+const hideEarlyMemberModal = ({ markSeen = true } = {}) => {
+  if (markSeen && state.auth.user?.id) {
+    try {
+      localStorage.setItem(`${EARLY_MEMBER_SEEN_PREFIX}${state.auth.user.id}`, "1");
+    } catch (error) {
+      // Ignore storage restrictions.
+    }
+  }
+  if (!elements.earlyMemberModal) return;
+  elements.earlyMemberModal.classList.remove("open");
+  elements.earlyMemberModal.setAttribute("aria-hidden", "true");
+};
+
+const maybeShowEarlyMemberModal = () => {
+  const userId = state.auth.user?.id;
+  if (!userId || !state.entitlement.isEarlyMember || !elements.earlyMemberModal) return;
+  if (isInterviewOpen() || document.querySelector(".exit-modal.open")) return;
+  try {
+    if (localStorage.getItem(`${EARLY_MEMBER_SEEN_PREFIX}${userId}`) === "1") return;
+  } catch (error) {
+    return;
+  }
+  showEarlyMemberModal();
+};
+
 const renderEntitlementUi = () => {
   const signedIn = Boolean(state.auth.user);
   const isPass = Boolean(state.entitlement.isPremium);
+  const isEarly = isPass && Boolean(state.entitlement.isEarlyMember);
   const isLifetime = isPass && isLifetimePass(state.entitlement.passExpiresAt);
   const expiryText = formatEntitlementDate(state.entitlement.passExpiresAt);
-  const planShortLabel = isPass
-    ? (isLifetime ? "반면뿌 패밀리 · 평생" : expiryText ? `반면뿌 패밀리 · ${expiryText}까지` : "반면뿌 패밀리")
-    : "무료 회원";
+  const planShortLabel = isEarly
+    ? "초기 멤버 · 평생 무료"
+    : isPass
+      ? (isLifetime ? "반면뿌 패밀리 · 평생" : expiryText ? `반면뿌 패밀리 · ${expiryText}까지` : "반면뿌 패밀리")
+      : "무료 회원";
   if (elements.accountMenuPlan) {
     elements.accountMenuPlan.textContent = planShortLabel;
     elements.accountMenuPlan.classList.toggle("pass", isPass);
   }
   if (elements.entitlementPlanBadge) {
-    elements.entitlementPlanBadge.textContent = isPass
-      ? (isLifetime ? "반면뿌 패밀리 · 평생" : "반면뿌 패밀리")
-      : "무료 회원";
+    elements.entitlementPlanBadge.textContent = isEarly
+      ? "초기 멤버 · 평생 무료"
+      : isPass
+        ? (isLifetime ? "반면뿌 패밀리 · 평생" : "반면뿌 패밀리")
+        : "무료 회원";
     elements.entitlementPlanBadge.classList.toggle("pass", isPass);
   }
   if (elements.entitlementExpiryText) {
     if (isPass) {
       elements.entitlementExpiryText.hidden = false;
-      elements.entitlementExpiryText.textContent = isLifetime
-        ? "기간 제한 없이 전 직무 449문항 · 2분 스크립트 · PDF 내보내기를 이용할 수 있습니다."
-        : expiryText
-          ? `${expiryText}까지 전 직무 449문항 · 2분 스크립트 · PDF 내보내기를 이용할 수 있습니다.`
-          : "기간 제한 없이 모든 기능을 이용할 수 있습니다.";
+      elements.entitlementExpiryText.textContent = isEarly
+        ? "반면뿌 초기에 함께해 주신 감사의 뜻으로 전 직무 449문항 · 2분 스크립트 · PDF 내보내기를 평생 무료로 이용하실 수 있습니다."
+        : isLifetime
+          ? "기간 제한 없이 전 직무 449문항 · 2분 스크립트 · PDF 내보내기를 이용할 수 있습니다."
+          : expiryText
+            ? `${expiryText}까지 전 직무 449문항 · 2분 스크립트 · PDF 내보내기를 이용할 수 있습니다.`
+            : "기간 제한 없이 모든 기능을 이용할 수 있습니다.";
     } else {
       elements.entitlementExpiryText.textContent = "";
       elements.entitlementExpiryText.hidden = true;
@@ -3301,7 +3349,7 @@ const showEntitlementModal = (reason = "", options = {}) => {
   const plans = getPricingPlans();
   if (options.defaultPlanId && plans.some((plan) => plan.id === options.defaultPlanId)) {
     state.entitlement.selectedPlanId = options.defaultPlanId;
-  } else if (state.entitlement.isPremium && /응시권|크레딧|코칭/.test(reason || "") && plans.some((plan) => plan.id === "ai-pack-5")) {
+  } else if (state.entitlement.isPremium && plans.some((plan) => plan.id === "ai-pack-5")) {
     state.entitlement.selectedPlanId = "ai-pack-5";
   } else if (!plans.some((plan) => plan.id === state.entitlement.selectedPlanId)) {
     state.entitlement.selectedPlanId = plans[0]?.id || "family-lifetime";
@@ -3353,6 +3401,7 @@ const fetchEntitlementAndUnlock = async ({ force = false } = {}) => {
     }
     state.entitlement.configured = data.configured !== false;
     state.entitlement.isPremium = Boolean(data.isPremium);
+    state.entitlement.isEarlyMember = Boolean(data.isEarlyMember);
     state.entitlement.plan = data.plan || "free";
     state.entitlement.passExpiresAt = data.passExpiresAt || null;
     state.entitlement.aiCredits = Number(data.aiCredits) || 0;
@@ -3377,6 +3426,7 @@ const fetchEntitlementAndUnlock = async ({ force = false } = {}) => {
     renderEntitlementUi();
     renderActiveAnswerScriptView();
     loadAiEvaluationReports({ force: true });
+    maybeShowEarlyMemberModal();
   } catch (error) {
     console.warn("Entitlement fetch failed:", error);
   } finally {
@@ -10924,6 +10974,7 @@ const bindInterviewControls = () => {
       hideAccountMenu();
       closeMobileMenu();
       hideSttLowHelpModal();
+      hideEarlyMemberModal();
     }
   });
   elements.closeAuthButton.addEventListener("click", hideAuthModal);
@@ -11116,6 +11167,21 @@ window.addEventListener("load", () => {
   elements.sttLowHelpModal?.addEventListener("click", (event) => {
     if (event.target === elements.sttLowHelpModal) {
       hideSttLowHelpModal();
+    }
+  });
+  elements.closeEarlyMemberButton?.addEventListener("click", () => hideEarlyMemberModal());
+  elements.closeEarlyMemberFooterButton?.addEventListener("click", () => hideEarlyMemberModal());
+  elements.earlyMemberTryAiButton?.addEventListener("click", () => {
+    hideEarlyMemberModal();
+    setView("home");
+    if (ensureAiInterviewAccess()) {
+      setInterviewMode("ai");
+    }
+    window.scrollTo(0, 0);
+  });
+  elements.earlyMemberModal?.addEventListener("click", (event) => {
+    if (event.target === elements.earlyMemberModal) {
+      hideEarlyMemberModal();
     }
   });
   elements.exitAdminModeButton?.addEventListener("click", exitAdminMode);

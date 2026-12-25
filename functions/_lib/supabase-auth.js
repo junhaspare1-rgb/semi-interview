@@ -137,21 +137,30 @@ export const getUserEntitlement = async (userId, env) => {
     return {
       configured: false,
       isPremium: false,
+      isEarlyMember: false,
       plan: "free",
       passExpiresAt: null,
       aiCredits: 0,
     };
   }
 
-  const url = `${supabaseUrl}/rest/v1/user_entitlements?user_id=eq.${encodeURIComponent(userId)}&select=plan,pass_expires_at,ai_credits&limit=1`;
-  const response = await fetch(url, {
-    method: "GET",
-    headers: {
-      apikey: supabaseServiceKey,
-      Authorization: `Bearer ${supabaseServiceKey}`,
-      Accept: "application/json",
-    },
-  });
+  const fetchEntitlementRow = async (selectCols) => {
+    const url = `${supabaseUrl}/rest/v1/user_entitlements?user_id=eq.${encodeURIComponent(userId)}&select=${selectCols}&limit=1`;
+    return fetch(url, {
+      method: "GET",
+      headers: {
+        apikey: supabaseServiceKey,
+        Authorization: `Bearer ${supabaseServiceKey}`,
+        Accept: "application/json",
+      },
+    });
+  };
+
+  let response = await fetchEntitlementRow("plan,pass_expires_at,ai_credits,is_early_member");
+  // Backward compatibility if DB migration adding is_early_member has not been applied yet.
+  if (response.status === 400) {
+    response = await fetchEntitlementRow("plan,pass_expires_at,ai_credits");
+  }
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
@@ -164,6 +173,7 @@ export const getUserEntitlement = async (userId, env) => {
     return {
       configured: true,
       isPremium: false,
+      isEarlyMember: false,
       plan: "free",
       passExpiresAt: null,
       aiCredits: 1,
@@ -177,6 +187,7 @@ export const getUserEntitlement = async (userId, env) => {
   return {
     configured: true,
     isPremium,
+    isEarlyMember: Boolean(row.is_early_member),
     plan: isPremium ? "pass" : "free",
     passExpiresAt: isPremium ? expiresAt : null,
     aiCredits: Number.isFinite(Number(row.ai_credits)) ? Math.max(0, Number(row.ai_credits)) : 0,
