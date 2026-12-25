@@ -63,10 +63,10 @@
     <script src="data/personality-questions.js?v=20261225-basic-diff" defer></script>
     <script src="data/semiconductor-element-questions.js?v=20261225-basic-diff" defer></script>
     <script src="data/auth-config.js?v=20260502-auth" defer></script>
-    <script src="data/pricing-config.js?v=20261225-family4900" defer></script>
+    <script src="data/pricing-config.js?v=20261225-family4900-v2" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
-    <script src="app.js?v=20261225-ai-phase1-v3" defer></script>
+    <script src="app.js?v=20261225-ai-phase1-v5" defer></script>
   </head>
   <body>
     <header class="top-nav">
@@ -1152,11 +1152,11 @@
                   <span class="stt-preflight-pill">사전 음성 인식 체크</span>
                   <span class="stt-preflight-free">무료 · 응시권 미차감</span>
                 </div>
-                <h3 id="sttPreflightTitle">면접 시작 전, 내 마이크가 반도체 용어를 잘 인식하는지 5초만 확인해 보세요</h3>
+                <h3 id="sttPreflightTitle">면접 시작 전, 마이크가 내 답변을 잘 인식하는지 확인해보세요.</h3>
               </div>
               <button class="black-button stt-preflight-btn" id="sttPreflightButton" type="button">
                 <i data-lucide="mic"></i>
-                <span id="sttPreflightButtonLabel">5초 테스트 녹음</span>
+                <span id="sttPreflightButtonLabel">테스트 녹음 시작</span>
               </button>
             </div>
             <div class="stt-preflight-script-box">

@@ -2502,8 +2502,8 @@ const getPricingConfig = () => window.BANMYEONPPU_PRICING_CONFIG || {
       kind: "family",
       name: "반면뿌 패밀리",
       badge: "평생 이용",
-      durationLabel: "평생 이용 · 자동결제 없음",
-      subtitle: "커피 한 잔 값 · 딱 한 번 결제",
+      durationLabel: "평생 이용 + 프리미엄 AI 면접 5회 응시권 + 분석 리포트",
+      subtitle: "딱 한 번 결제",
       price: 4900,
       aiCredits: 5,
       ctaLabel: "반면뿌 패밀리 4,900원 시작하기",
@@ -3962,7 +3962,7 @@ const inspectAudioBlobSignal = async (blob) => {
   }
 };
 
-const setPreflightButtonState = ({ recording = false, busy = false, label = "5초 테스트 녹음" } = {}) => {
+const setPreflightButtonState = ({ recording = false, busy = false, label = "테스트 녹음 시작" } = {}) => {
   if (elements.sttPreflightButton) {
     elements.sttPreflightButton.disabled = busy;
     elements.sttPreflightButton.classList.toggle("is-recording", recording);
@@ -4011,7 +4011,7 @@ const stopSttPreflightRecording = async ({ cancel = false } = {}) => {
   if (!recorder || recorder.state === "inactive") {
     state.sttPreflight.recording = false;
     state.sttPreflight.recorder = null;
-    setPreflightButtonState({ recording: false, busy: false, label: "5초 테스트 녹음" });
+    setPreflightButtonState({ recording: false, busy: false, label: "테스트 녹음 시작" });
     return;
   }
   if (cancel) {
@@ -4023,7 +4023,7 @@ const stopSttPreflightRecording = async ({ cancel = false } = {}) => {
     } catch (error) {
       // Ignore stop errors on cancel.
     }
-    setPreflightButtonState({ recording: false, busy: false, label: "5초 테스트 녹음" });
+    setPreflightButtonState({ recording: false, busy: false, label: "테스트 녹음 시작" });
     return;
   }
 
@@ -4166,7 +4166,7 @@ const handleSttPreflightClick = async () => {
     });
     recorder.start();
 
-    let remain = 5;
+    let remain = 10;
     setPreflightButtonState({ recording: true, busy: false, label: `녹음 중 (${remain}초) · 종료` });
     state.sttPreflight.countdownId = window.setInterval(() => {
       remain -= 1;
@@ -4176,14 +4176,14 @@ const handleSttPreflightClick = async () => {
     }, 1000);
     state.sttPreflight.timerId = window.setTimeout(() => {
       stopSttPreflightRecording();
-    }, 5500);
+    }, 10500);
   } catch (error) {
     renderPreflightResult({
       tone: "low",
       title: "마이크 권한이 필요합니다",
       tip: "브라우저 주소창 왼쪽 자물쇠/설정 아이콘에서 마이크 권한을 허용한 뒤 다시 눌러주세요.",
     });
-    setPreflightButtonState({ recording: false, busy: false, label: "5초 테스트 녹음" });
+    setPreflightButtonState({ recording: false, busy: false, label: "테스트 녹음 시작" });
   }
 };
 

@@ -9,7 +9,7 @@ import {
   verifyUserOrAdmin,
 } from "../_lib/supabase-auth.js";
 
-const MAX_PREFLIGHT_AUDIO_BYTES = Math.floor(1.5 * 1024 * 1024);
+const MAX_PREFLIGHT_AUDIO_BYTES = Math.floor(2.5 * 1024 * 1024);
 const DAILY_USER_LIMIT = 10;
 const memoryDailyUsage = new Map();
 
@@ -161,7 +161,7 @@ export const onRequestPost = async ({ request, env }) => {
     return jsonResponse({ ok: false, message: "테스트 음성 파일이 필요합니다." }, 400);
   }
   if (audio.size > MAX_PREFLIGHT_AUDIO_BYTES) {
-    return jsonResponse({ ok: false, message: "사전 테스트 음성은 8초 이내로 짧게 녹음해 주세요." }, 413);
+    return jsonResponse({ ok: false, message: "사전 테스트 음성은 10초 이내로 녹음해 주세요." }, 413);
   }
 
   const audioExt = detectAudioExtension(audio);
