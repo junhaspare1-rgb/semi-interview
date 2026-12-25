@@ -1466,6 +1466,18 @@ const buildAiTechnicalQuestionSet = (
   return [...ordered, ...leftovers].slice(0, targetCount);
 };
 
+const AI_SELF_INTRO_ALLOWED_IDS = new Set(["Q001", "Q002", "Q003"]);
+const isAllowedAiSelfIntroQuestion = (question) => {
+  const id = String(question?.id || "").trim();
+  if (AI_SELF_INTRO_ALLOWED_IDS.has(id)) return true;
+  const text = String(question?.text || "").trim();
+  return (
+    text.startsWith("지원동기와 직무 적합성을 포함해") ||
+    text.startsWith("1분 자기소개를 해주세요") ||
+    text.startsWith("자기소개서에 담지 못한")
+  );
+};
+
 const buildAiInterviewQuestionSet = (
   roleId = state.config.role || selectedTargetRole(),
   _rigor = state.config.rigor,
@@ -1473,7 +1485,14 @@ const buildAiInterviewQuestionSet = (
 ) => {
   const safeTechRole = roleId === "personality" ? "process" : roleId;
   const personalityPool = eligiblePoolForRole("personality");
-  const selfIntroPool = shuffleQuestions(personalityPool.filter((q) => q.category === "자기소개"));
+  const filteredSelfIntroPool = personalityPool.filter(
+    (q) => q.category === "자기소개" && isAllowedAiSelfIntroQuestion(q),
+  );
+  const selfIntroPool = shuffleQuestions(
+    filteredSelfIntroPool.length > 0
+      ? filteredSelfIntroPool
+      : personalityPool.filter((q) => q.category === "자기소개"),
+  );
   const closingPersonalityPool = shuffleQuestions(personalityPool.filter((q) => q.category !== "자기소개"));
 
   const selfIntroQuestions = selfIntroPool.slice(0, AI_INTERVIEW_CONFIG.selfIntroCount).map((q) => ({
