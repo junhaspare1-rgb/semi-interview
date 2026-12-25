@@ -248,11 +248,11 @@ export const saveAiEvaluationReport = async (record, env) => {
   }
 };
 
-export const listAiEvaluationReports = async (userId, env, limit = 15) => {
+export const listAiEvaluationReports = async (userId, env, limit = 140) => {
   const { supabaseUrl, supabaseServiceKey } = getSupabaseEnv(env);
   if (!supabaseUrl || !supabaseServiceKey || !userId) return [];
 
-  const safeLimit = Math.max(1, Math.min(50, Number(limit) || 15));
+  const safeLimit = Math.max(1, Math.min(200, Number(limit) || 140));
   const selectFields = "id,role_id,question_id,category,difficulty,question_text,transcript,total_score,evaluation_json,model_stt,model_scoring,created_at";
   const url = `${supabaseUrl}/rest/v1/ai_evaluation_reports?user_id=eq.${encodeURIComponent(userId)}&select=${selectFields}&order=created_at.desc&limit=${safeLimit}`;
 
@@ -280,13 +280,59 @@ export const listAiEvaluationReports = async (userId, env, limit = 15) => {
   }
 };
 
-export const deleteAiEvaluationReport = async (userId, reportId, env) => {
+export const listSessionAiReportSlots = async (userId, sessionId, env) => {
   const { supabaseUrl, supabaseServiceKey } = getSupabaseEnv(env);
-  if (!supabaseUrl || !supabaseServiceKey || !userId || !reportId) {
+  const slots = new Set();
+  if (!supabaseUrl || !supabaseServiceKey || !userId || !sessionId) return slots;
+
+  const url = `${supabaseUrl}/rest/v1/ai_evaluation_reports?user_id=eq.${encodeURIComponent(userId)}&evaluation_json->>sessionId=eq.${encodeURIComponent(sessionId)}&select=id,evaluation_json`;
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      headers: {
+        apikey: supabaseServiceKey,
+        Authorization: `Bearer ${supabaseServiceKey}`,
+        Accept: "application/json",
+      },
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      console.warn(`listSessionAiReportSlots skipped (HTTP ${response.status}): ${detail.slice(0, 140)}`);
+      return slots;
+    }
+
+    const rows = await response.json().catch(() => []);
+    if (Array.isArray(rows)) {
+      for (const row of rows) {
+        const slot = row?.evaluation_json?.sessionSlot;
+        if (slot !== null && slot !== undefined && slot !== "" && Number.isInteger(Number(slot))) {
+          slots.add(Number(slot));
+        }
+      }
+    }
+    return slots;
+  } catch (error) {
+    console.warn("listSessionAiReportSlots error:", error?.message || error);
+    return slots;
+  }
+};
+
+export const deleteAiEvaluationReports = async (userId, reportIds, env) => {
+  const { supabaseUrl, supabaseServiceKey } = getSupabaseEnv(env);
+  const cleanIds = Array.from(
+    new Set(
+      (Array.isArray(reportIds) ? reportIds : [])
+        .map((id) => String(id || "").trim())
+        .filter((id) => /^[a-zA-Z0-9_-]{4,80}$/.test(id)),
+    ),
+  ).slice(0, 50);
+
+  if (!supabaseUrl || !supabaseServiceKey || !userId || !cleanIds.length) {
     return { ok: false, message: "삭제 요청 정보가 올바르지 않습니다." };
   }
 
-  const url = `${supabaseUrl}/rest/v1/ai_evaluation_reports?id=eq.${encodeURIComponent(reportId)}&user_id=eq.${encodeURIComponent(userId)}`;
+  const url = `${supabaseUrl}/rest/v1/ai_evaluation_reports?id=in.(${cleanIds.join(",")})&user_id=eq.${encodeURIComponent(userId)}`;
   const response = await fetch(url, {
     method: "DELETE",
     headers: {
@@ -300,5 +346,8 @@ export const deleteAiEvaluationReport = async (userId, reportId, env) => {
     throw new Error(`리포트 삭제 실패 (HTTP ${response.status}) ${detail.slice(0, 120)}`.trim());
   }
 
-  return { ok: true };
+  return { ok: true, deletedCount: cleanIds.length };
 };
+
+export const deleteAiEvaluationReport = async (userId, reportId, env) =>
+  deleteAiEvaluationReports(userId, [reportId], env);
