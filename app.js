@@ -307,6 +307,7 @@ const AI_INTERVIEW_CONFIG = {
   questionCount: 7,
   selfIntroCount: 1,
   techCount: 5,
+  techDifficultyMix: ["기본", "실전", "실전", "실전", "심화"],
   personalityCount: 1,
   prepSeconds: 15,
   selfIntroAnswerSeconds: 60,
@@ -1144,6 +1145,9 @@ const syncInterviewModeUi = () => {
   if (elements.standardDetailRow) {
     elements.standardDetailRow.hidden = isAiMode;
   }
+  if (elements.mockRigorField) {
+    elements.mockRigorField.hidden = isAiMode;
+  }
   if (elements.aiPresetSummary) {
     elements.aiPresetSummary.hidden = !isAiMode;
   }
@@ -1322,9 +1326,136 @@ const buildTechnicalOrRoleQuestionSet = (
   return shuffleQuestions(selected).slice(0, targetCount).map((question) => ({ ...question }));
 };
 
+const buildAiTechnicalQuestionSet = (
+  roleId = "process",
+  selectedUnits = state.config.selectedProcessUnits || [],
+) => {
+  const pool = eligiblePoolForRole(roleId);
+  const targetTiers = [...AI_INTERVIEW_CONFIG.techDifficultyMix];
+  const targetCount = Math.min(targetTiers.length, pool.length);
+  if (targetCount <= 0) return [];
+
+  const selected = [];
+  const usedIds = new Set();
+  const pickQuestion = (candidate) => {
+    if (!candidate || usedIds.has(String(candidate.id))) return false;
+    usedIds.add(String(candidate.id));
+    selected.push({ ...candidate });
+    return true;
+  };
+  const consumeTier = (tiers, desiredTier) => {
+    const idx = tiers.indexOf(desiredTier);
+    if (idx !== -1) tiers.splice(idx, 1);
+  };
+
+  const activeCategories = (selectedUnits || [])
+    .map((unitId) => PROCESS_UNIT_CATEGORY_MAP[unitId])
+    .filter(Boolean);
+
+  if (roleId === "process" && activeCategories.length > 0) {
+    const remainingTiers = [...targetTiers];
+    const basicPool = pool.filter((q) => q.category === PROCESS_BASIC_THEORY_CATEGORY);
+    const basicTarget = Math.min(Math.random() < 0.5 ? 1 : 2, basicPool.length, targetCount);
+    const basicPreferredTiers = ["기본", "실전"];
+
+    for (let i = 0; i < basicTarget; i += 1) {
+      const desiredTier = basicPreferredTiers[i] || "기본";
+      const orderedBasic = orderByDifficultyPreference(
+        basicPool.filter((q) => !usedIds.has(String(q.id))),
+        desiredTier,
+      );
+      const picked = orderedBasic[0];
+      if (picked && pickQuestion(picked)) {
+        const consumed = remainingTiers.includes(picked.difficulty) ? picked.difficulty : desiredTier;
+        consumeTier(remainingTiers, consumed);
+      }
+    }
+
+    const shuffledCategories = shuffleQuestions(activeCategories);
+    let rotation = 0;
+    const unusedInCategory = (cat) =>
+      pool.filter((q) => q.category === cat && !usedIds.has(String(q.id)));
+
+    for (const tier of remainingTiers) {
+      if (selected.length >= targetCount) break;
+      let picked = null;
+
+      // Pass 1: exact difficulty match inside selected unit processes (round-robin rotation).
+      for (let offset = 0; offset < shuffledCategories.length; offset += 1) {
+        const cat = shuffledCategories[(rotation + offset) % shuffledCategories.length];
+        const exactMatches = shuffleQuestions(unusedInCategory(cat).filter((q) => q.difficulty === tier));
+        if (exactMatches.length > 0) {
+          picked = exactMatches[0];
+          rotation = (rotation + offset + 1) % shuffledCategories.length;
+          break;
+        }
+      }
+
+      // Pass 2: fallback to adjacent difficulty inside selected unit processes.
+      if (!picked) {
+        const order = difficultyOrderForRigor(tier);
+        outer: for (const fallbackTier of order) {
+          for (let offset = 0; offset < shuffledCategories.length; offset += 1) {
+            const cat = shuffledCategories[(rotation + offset) % shuffledCategories.length];
+            const matches = shuffleQuestions(unusedInCategory(cat).filter((q) => q.difficulty === fallbackTier));
+            if (matches.length > 0) {
+              picked = matches[0];
+              rotation = (rotation + offset + 1) % shuffledCategories.length;
+              break outer;
+            }
+          }
+        }
+      }
+
+      // Pass 3: top up from unused basic theory, then rest of pool.
+      if (!picked) {
+        const orderedBasic = orderByDifficultyPreference(
+          basicPool.filter((q) => !usedIds.has(String(q.id))),
+          tier,
+        );
+        picked = orderedBasic[0] || orderByDifficultyPreference(pool.filter((q) => !usedIds.has(String(q.id))), tier)[0];
+      }
+
+      if (picked) pickQuestion(picked);
+    }
+  } else {
+    const pickFromTier = (desiredTier) => {
+      const unused = pool.filter((q) => !usedIds.has(String(q.id)));
+      const exact = unused.filter((q) => q.difficulty === desiredTier);
+      const candidates = exact.length > 0 ? exact : orderByDifficultyPreference(unused, desiredTier);
+      if (!candidates.length) return null;
+
+      if (roleId === "process" && exact.length > 0) {
+        const mainPicked = selected.filter((q) => q.group === "main").length;
+        const mainExact = shuffleQuestions(exact.filter((q) => q.group === "main"));
+        const otherExact = shuffleQuestions(exact.filter((q) => q.group !== "main"));
+        if (mainPicked < 3 && mainExact.length > 0) return mainExact[0];
+        if (mainPicked >= 3 && otherExact.length > 0) return otherExact[0];
+        return shuffleQuestions(exact)[0];
+      }
+
+      return exact.length > 0 ? shuffleQuestions(exact)[0] : candidates[0];
+    };
+
+    for (const tier of targetTiers) {
+      if (selected.length >= targetCount) break;
+      const picked = pickFromTier(tier);
+      if (picked) pickQuestion(picked);
+    }
+  }
+
+  // Present technical questions in escalating difficulty order (기본 -> 실전 -> 심화), shuffled within each tier.
+  const ordered = [];
+  for (const tier of ["기본", "실전", "심화"]) {
+    ordered.push(...shuffleQuestions(selected.filter((q) => q.difficulty === tier)));
+  }
+  const leftovers = shuffleQuestions(selected.filter((q) => !["기본", "실전", "심화"].includes(q.difficulty)));
+  return [...ordered, ...leftovers].slice(0, targetCount);
+};
+
 const buildAiInterviewQuestionSet = (
   roleId = state.config.role || selectedTargetRole(),
-  rigor = state.config.rigor,
+  _rigor = state.config.rigor,
   selectedUnits = state.config.selectedProcessUnits || [],
 ) => {
   const safeTechRole = roleId === "personality" ? "process" : roleId;
@@ -1339,12 +1470,7 @@ const buildAiInterviewQuestionSet = (
     answerSecondsOverride: AI_INTERVIEW_CONFIG.selfIntroAnswerSeconds,
   }));
 
-  const techQuestions = buildTechnicalOrRoleQuestionSet(
-    AI_INTERVIEW_CONFIG.techCount,
-    safeTechRole,
-    rigor,
-    selectedUnits,
-  ).map((q) => ({
+  const techQuestions = buildAiTechnicalQuestionSet(safeTechRole, selectedUnits).map((q) => ({
     ...q,
     sectionLabel: "직무 면접",
     prepSecondsOverride: AI_INTERVIEW_CONFIG.prepSeconds,
@@ -1755,7 +1881,8 @@ const renderQuestionMeta = () => {
   if (elements.rigorLabel) {
     const hideRigor = question?.roleId === "personality";
     elements.rigorLabel.hidden = hideRigor;
-    elements.rigorLabel.textContent = state.config.rigor;
+    elements.rigorLabel.textContent =
+      state.interviewMode === "ai" ? (question?.difficulty || "실전") : state.config.rigor;
   }
 };
 
@@ -1943,6 +2070,7 @@ const readConfig = () => {
   state.config.rigor = selectedRigor;
 
   if (state.interviewMode === "ai") {
+    state.config.rigor = "기본 1 · 실전 3 · 심화 1";
     state.config.questionCount = AI_INTERVIEW_CONFIG.questionCount;
     state.config.prepSeconds = AI_INTERVIEW_CONFIG.prepSeconds;
     state.config.answerSeconds = AI_INTERVIEW_CONFIG.answerSeconds;
