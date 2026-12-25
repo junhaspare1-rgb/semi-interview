@@ -11996,23 +11996,82 @@ body.my-questions-active .site-footer {
   font-weight: 600;
 }
 
-.mock-setup .interview-mode-card--premium em.ai-credit-pill {
-  border-color: rgba(167, 243, 208, 0.55);
-  background: rgba(5, 150, 105, 0.34);
-  color: #ecfdf5;
-  font-weight: 800;
+.mode-card-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
 }
 
-.mock-setup .interview-mode-card--premium em.ai-credit-pill[data-tone="empty"] {
-  border-color: rgba(253, 164, 175, 0.5);
-  background: rgba(244, 63, 94, 0.26);
+.mock-setup .interview-mode-card--premium .mode-card-head-right .ai-credit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+}
+
+.mock-setup .interview-mode-card--premium .mode-card-head-right .ai-credit-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #bae6fd;
+  flex: 0 0 auto;
+}
+
+.mock-setup .interview-mode-card--premium .mode-card-head-right .ai-credit-pill[data-tone="info"] {
+  border-color: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.mock-setup .interview-mode-card--premium .mode-card-head-right .ai-credit-pill[data-tone="info"]::before {
+  background: #bae6fd;
+}
+
+.mock-setup .interview-mode-card--premium .mode-card-head-right .ai-credit-pill[data-tone="ready"] {
+  border-color: rgba(167, 243, 208, 0.58);
+  background: rgba(16, 185, 129, 0.28);
+  color: #ecfdf5;
+}
+
+.mock-setup .interview-mode-card--premium .mode-card-head-right .ai-credit-pill[data-tone="ready"]::before {
+  background: #6ee7b7;
+}
+
+.mock-setup .interview-mode-card--premium .mode-card-head-right .ai-credit-pill[data-tone="empty"] {
+  border-color: rgba(253, 164, 175, 0.58);
+  background: rgba(244, 63, 94, 0.28);
   color: #ffe4e6;
 }
 
-.mock-setup .interview-mode-card--premium em.ai-credit-pill[data-tone="ready"] {
-  border-color: rgba(167, 243, 208, 0.55);
-  background: rgba(5, 150, 105, 0.34);
-  color: #ecfdf5;
+.mock-setup .interview-mode-card--premium .mode-card-head-right .ai-credit-pill[data-tone="empty"]::before {
+  background: #fda4af;
+}
+
+@media (max-width: 520px) {
+  .mock-setup .interview-mode-card--premium .mode-card-head {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .mock-setup .interview-mode-card--premium .mode-card-head-right {
+    gap: 6px;
+  }
+
+  .mock-setup .interview-mode-card--premium .mode-card-head-right .ai-credit-pill {
+    padding: 4px 9px;
+    font-size: 11px;
+  }
 }
 
 .ai-history-card {
