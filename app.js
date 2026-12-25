@@ -121,6 +121,9 @@ const state = {
   aiEvaluations: {},
   aiEvaluating: false,
   aiSessionId: "",
+  aiSessionStartedAt: "",
+  aiSessionRole: "process",
+  aiSessionTotal: 7,
   aiSessionCreditToken: "",
   aiSessionMaxSlots: 7,
   aiAttemptHistory: {},
@@ -704,6 +707,8 @@ const cacheElements = () => {
     "skipPrepButton",
     "nextQuestionButton",
     "finishInterviewButton",
+    "resultTitle",
+    "resultLead",
     "resultHomeButton",
     "restartInterviewButton",
     "resultList",
@@ -1461,6 +1466,18 @@ const buildAiTechnicalQuestionSet = (
   return [...ordered, ...leftovers].slice(0, targetCount);
 };
 
+const AI_SELF_INTRO_ALLOWED_IDS = new Set(["Q001", "Q002", "Q003"]);
+const isAllowedAiSelfIntroQuestion = (question) => {
+  const id = String(question?.id || "").trim();
+  if (AI_SELF_INTRO_ALLOWED_IDS.has(id)) return true;
+  const text = String(question?.text || "").trim();
+  return (
+    text.startsWith("지원동기와 직무 적합성을 포함해") ||
+    text.startsWith("1분 자기소개를 해주세요") ||
+    text.startsWith("자기소개서에 담지 못한")
+  );
+};
+
 const buildAiInterviewQuestionSet = (
   roleId = state.config.role || selectedTargetRole(),
   _rigor = state.config.rigor,
@@ -1468,7 +1485,14 @@ const buildAiInterviewQuestionSet = (
 ) => {
   const safeTechRole = roleId === "personality" ? "process" : roleId;
   const personalityPool = eligiblePoolForRole("personality");
-  const selfIntroPool = shuffleQuestions(personalityPool.filter((q) => q.category === "자기소개"));
+  const filteredSelfIntroPool = personalityPool.filter(
+    (q) => q.category === "자기소개" && isAllowedAiSelfIntroQuestion(q),
+  );
+  const selfIntroPool = shuffleQuestions(
+    filteredSelfIntroPool.length > 0
+      ? filteredSelfIntroPool
+      : personalityPool.filter((q) => q.category === "자기소개"),
+  );
   const closingPersonalityPool = shuffleQuestions(personalityPool.filter((q) => q.category !== "자기소개"));
 
   const selfIntroQuestions = selfIntroPool.slice(0, AI_INTERVIEW_CONFIG.selfIntroCount).map((q) => ({
@@ -2233,6 +2257,9 @@ const resetForInterview = (sessionQuestions) => {
   state.aiEvaluations = {};
   state.aiEvaluating = false;
   state.aiSessionId = createAiSessionId();
+  state.aiSessionStartedAt = new Date().toISOString();
+  state.aiSessionRole = state.config.role || selectedTargetRole() || "process";
+  state.aiSessionTotal = Math.max(1, keyedQuestions.length || 1);
   state.aiSessionCreditToken = "";
   state.aiSessionMaxSlots = Math.max(1, Math.min(7, keyedQuestions.length || 7));
 };
@@ -3865,6 +3892,38 @@ const progressRowForQuestion = (question) => {
   };
 };
 
+const syncReportBookmarkButtons = () => {
+  let changed = false;
+  $$("[data-report-bookmark]").forEach((button) => {
+    const qId = button.dataset.reportBookmark;
+    const roleId = button.dataset.reportRole || state.questionBank.role;
+    const question = questionBankQuestionById(qId, roleId);
+    if (!question) return;
+    const saved = isQuestionSavedToLibrary(question);
+    const label = saved ? "저장됨" : "MY 면접 담기";
+    const title = saved ? "MY 면접에 저장됨 (클릭해 세트 변경)" : "MY 면접에 담기";
+    const prevSaved = button.classList.contains("active");
+    button.classList.toggle("active", saved);
+    button.setAttribute("aria-pressed", String(saved));
+    button.setAttribute("title", title);
+    const textEl = button.querySelector("span");
+    if (textEl && textEl.textContent !== label) {
+      textEl.textContent = label;
+    }
+    const iconEl = button.querySelector("[data-lucide], svg");
+    const desiredIcon = saved ? "bookmark-check" : "bookmark";
+    if (iconEl && (prevSaved !== saved || iconEl.getAttribute("data-lucide") !== desiredIcon)) {
+      const nextIcon = document.createElement("i");
+      nextIcon.setAttribute("data-lucide", desiredIcon);
+      iconEl.replaceWith(nextIcon);
+      changed = true;
+    }
+  });
+  if (changed) {
+    renderIcons();
+  }
+};
+
 const renderStudyProgressSurfaces = () => {
   if (elements.questionBankView?.classList.contains("active")) {
     renderQuestionBank();
@@ -3878,6 +3937,7 @@ const renderStudyProgressSurfaces = () => {
   if (elements.myInterviewView?.classList.contains("active")) {
     renderMyInterview();
   }
+  syncReportBookmarkButtons();
 };
 
 const syncUserProfile = async () => {
@@ -6094,8 +6154,10 @@ const renderBookmarkDestinationModal = (status = "") => {
   renderIcons();
 };
 
-const showBookmarkDestinationModal = (questionId, anchorElement) => {
-  const question = questionBankQuestionById(questionId);
+const showBookmarkDestinationModal = (questionId, anchorElement, roleId = state.questionBank.role) => {
+  const question =
+    questionBankQuestionById(questionId, roleId) ||
+    allQuestionBankQuestions().find((item) => String(item.id) === String(questionId));
   if (!question) return;
   if (!canViewQuestionShortAnswer(question)) {
     showEntitlementModal("반면뿌 패밀리 전용 질문은 멤버십 등록 후 저장·연습할 수 있습니다.");
@@ -9118,6 +9180,18 @@ const postAiTranscription = async (question, recording) => {
   if (state.aiSessionId) {
     formData.append("sessionId", state.aiSessionId);
   }
+  if (state.aiSessionRole) {
+    formData.append("sessionRole", state.aiSessionRole);
+  }
+  if (state.aiSessionStartedAt) {
+    formData.append("sessionStartedAt", state.aiSessionStartedAt);
+  }
+  if (Number.isFinite(Number(state.aiSessionTotal)) && Number(state.aiSessionTotal) > 0) {
+    formData.append("sessionTotal", String(Math.floor(Number(state.aiSessionTotal))));
+  }
+  if (question.sectionLabel) {
+    formData.append("sectionLabel", String(question.sectionLabel));
+  }
   if (Number.isInteger(Number(question.sessionSlot))) {
     formData.append("sessionSlot", String(Number(question.sessionSlot)));
   }
@@ -9306,6 +9380,135 @@ const roleDisplayLabel = (roleId) => {
   return labels[roleId] || roleId || "반도체";
 };
 
+const isUnansweredAiReport = (report) => report?.evaluation_json?.status === "unanswered";
+
+const findQuestionForAiReport = (report) => {
+  if (!report) return null;
+  if (report.question_id && report.role_id) {
+    const exact = questionBankQuestionById(report.question_id, report.role_id);
+    if (exact) return exact;
+  }
+  if (report.question_id) {
+    const byId = allQuestionBankQuestions().find((q) => String(q.id) === String(report.question_id));
+    if (byId) return byId;
+  }
+  const text = String(report.question_text || "").trim();
+  if (text) {
+    return allQuestionBankQuestions().find((q) => String(q.text || "").trim() === text) || null;
+  }
+  return null;
+};
+
+const renderReportBookmarkButton = (question) => {
+  if (!question) return "";
+  const bankQuestion = questionBankQuestionById(question.id, question.roleId);
+  if (!bankQuestion) return "";
+  const saved = isQuestionSavedToLibrary(bankQuestion);
+  const label = saved ? "저장됨" : "MY 면접 담기";
+  const title = saved ? "MY 면접에 저장됨 (클릭해 세트 변경)" : "MY 면접에 담기";
+  return `
+    <button
+      class="ai-report-bookmark-btn ${saved ? "active" : ""}"
+      type="button"
+      data-report-bookmark="${escapeHtml(bankQuestion.id)}"
+      data-report-role="${escapeHtml(bankQuestion.roleId || "process")}"
+      aria-pressed="${saved}"
+      title="${escapeHtml(title)}"
+    >
+      <i data-lucide="${saved ? "bookmark-check" : "bookmark"}"></i>
+      <span>${escapeHtml(label)}</span>
+    </button>
+  `;
+};
+
+const groupAiReportsBySession = (reports = []) => {
+  const safeReports = Array.isArray(reports) ? reports : [];
+  const keyedSessions = new Map();
+  const legacyRows = [];
+
+  for (const report of safeReports) {
+    const sid = String(report?.evaluation_json?.sessionId || "").trim();
+    if (sid) {
+      if (!keyedSessions.has(sid)) keyedSessions.set(sid, []);
+      keyedSessions.get(sid).push(report);
+    } else {
+      legacyRows.push(report);
+    }
+  }
+
+  const rawGroups = Array.from(keyedSessions.entries()).map(([key, items]) => ({ key, items }));
+
+  // Cluster legacy reports without sessionId by 15-minute window
+  const sortedLegacy = [...legacyRows].sort((a, b) => {
+    const ta = new Date(a?.created_at || 0).getTime() || 0;
+    const tb = new Date(b?.created_at || 0).getTime() || 0;
+    return ta - tb;
+  });
+  let currentCluster = null;
+  let lastTs = 0;
+  for (const row of sortedLegacy) {
+    const ts = new Date(row?.created_at || 0).getTime() || 0;
+    if (!currentCluster || ts - lastTs > 15 * 60 * 1000) {
+      currentCluster = { key: `legacy-${row.id || ts}`, items: [] };
+      rawGroups.push(currentCluster);
+    }
+    currentCluster.items.push(row);
+    lastTs = ts;
+  }
+
+  const sessions = rawGroups.map((group) => {
+    const items = [...group.items].sort((a, b) => {
+      const sa = a?.evaluation_json?.sessionSlot;
+      const sb = b?.evaluation_json?.sessionSlot;
+      const slotA = sa !== null && sa !== undefined && sa !== "" && Number.isInteger(Number(sa)) ? Number(sa) : 999;
+      const slotB = sb !== null && sb !== undefined && sb !== "" && Number.isInteger(Number(sb)) ? Number(sb) : 999;
+      if (slotA !== slotB) return slotA - slotB;
+      const ta = new Date(a?.created_at || 0).getTime() || 0;
+      const tb = new Date(b?.created_at || 0).getTime() || 0;
+      return ta - tb;
+    });
+
+    const startedCandidates = items
+      .map((item) => item?.evaluation_json?.sessionStartedAt || item?.created_at)
+      .filter(Boolean)
+      .sort((a, b) => (new Date(a).getTime() || 0) - (new Date(b).getTime() || 0));
+    const startedAt = startedCandidates[0] || items[0]?.created_at || "";
+
+    const latestAt = items
+      .map((item) => new Date(item?.created_at || 0).getTime() || 0)
+      .reduce((max, t) => Math.max(max, t), 0);
+
+    const roleFromMeta = items.map((item) => item?.evaluation_json?.sessionRole).find(Boolean);
+    const nonPersonalityRole = items.map((item) => item?.role_id).find((role) => role && role !== "personality");
+    const sessionRole = roleFromMeta || nonPersonalityRole || items[0]?.role_id || "process";
+
+    const scoredItems = items.filter((item) => !isUnansweredAiReport(item));
+    const unansweredCount = items.length - scoredItems.length;
+    const avgScore = scoredItems.length
+      ? Math.round(scoredItems.reduce((sum, item) => sum + (Number(item?.total_score) || 0), 0) / scoredItems.length)
+      : null;
+    const ids = items.map((item) => item?.id).filter(Boolean);
+
+    return {
+      key: group.key,
+      items,
+      startedAt,
+      latestAt,
+      sessionRole,
+      scoredItems,
+      unansweredCount,
+      avgScore,
+      ids,
+    };
+  });
+
+  sessions.sort((a, b) => b.latestAt - a.latestAt);
+  return sessions.map((session, idx) => ({
+    ...session,
+    roundNumber: sessions.length - idx,
+  }));
+};
+
 const renderAiEvaluationHistory = () => {
   const card = elements.aiReportHistoryCard;
   const listEl = elements.aiReportHistoryList;
@@ -9320,47 +9523,109 @@ const renderAiEvaluationHistory = () => {
   }
 
   const reports = Array.isArray(state.aiReports) ? state.aiReports : [];
+  const sessions = groupAiReportsBySession(reports);
   card.hidden = false;
   if (countEl) {
-    countEl.textContent = `${reports.length}건`;
+    countEl.textContent = `${sessions.length}회`;
   }
 
-  if (!reports.length) {
-    listEl.innerHTML = `<p class="ai-history-empty">${state.aiReportsLoading ? "평가 기록을 불러오는 중입니다..." : "아직 저장된 AI 평가 기록이 없습니다. AI 모의면접을 진행하면 이곳에 자동 저장됩니다."}</p>`;
+  if (!sessions.length) {
+    listEl.innerHTML = `<p class="ai-history-empty">${state.aiReportsLoading ? "평가 기록을 불러오는 중입니다..." : "아직 저장된 AI 평가 기록이 없습니다. AI 모의면접을 진행하면 이곳에 회차별로 자동 저장됩니다."}</p>`;
     return;
   }
 
-  listEl.innerHTML = reports
-    .map((report) => {
-      const ev = report.evaluation_json || {};
-      const dateText = formatAiReportDate(report.created_at);
-      const roleLabel = roleDisplayLabel(report.role_id);
-      const score = Number.isFinite(Number(report.total_score)) ? Math.round(Number(report.total_score)) : "-";
+  listEl.innerHTML = sessions
+    .map((session) => {
+      const dateText = formatAiReportDate(session.startedAt);
+      const roleLabel = roleDisplayLabel(session.sessionRole);
+      const scoreBadge = session.avgScore !== null
+        ? `<span class="ai-history-score">평균 ${session.avgScore}점</span>`
+        : `<span class="ai-history-score is-unanswered">무응답</span>`;
+      const unansweredPill = session.unansweredCount > 0
+        ? `<span class="ai-history-unanswered-pill">무응답 ${session.unansweredCount}문항</span>`
+        : "";
+
+      const questionsHtml = session.items
+        .map((report, idx) => {
+          const ev = report.evaluation_json || {};
+          const bankQuestion = findQuestionForAiReport(report);
+          const bookmarkBtn = renderReportBookmarkButton(bankQuestion);
+          const sectionLabel = ev.sectionLabel || "";
+          const metaPills = `
+            <span class="ai-history-q-num">Q${idx + 1}</span>
+            ${sectionLabel ? `<span class="ai-history-q-section">${escapeHtml(sectionLabel)}</span>` : ""}
+            ${report.category ? `<span class="ai-history-q-cat">${escapeHtml(report.category)}</span>` : ""}
+          `;
+
+          if (isUnansweredAiReport(report)) {
+            return `
+              <div class="ai-history-q-item is-unanswered">
+                <div class="ai-history-q-main">
+                  <div class="ai-history-meta">${metaPills}</div>
+                  <strong class="ai-history-q-text">${escapeHtml(report.question_text || "질문")}</strong>
+                </div>
+                <div class="ai-history-q-right">
+                  ${bookmarkBtn}
+                  <span class="ai-history-score is-unanswered">무응답</span>
+                </div>
+              </div>
+            `;
+          }
+
+          const score = Number.isFinite(Number(report.total_score)) ? Math.round(Number(report.total_score)) : "-";
+          return `
+            <details class="ai-history-q-item">
+              <summary class="ai-history-q-summary">
+                <div class="ai-history-q-main">
+                  <div class="ai-history-meta">${metaPills}</div>
+                  <strong class="ai-history-q-text">${escapeHtml(report.question_text || "질문")}</strong>
+                </div>
+                <div class="ai-history-q-right">
+                  ${bookmarkBtn}
+                  <span class="ai-history-score">${escapeHtml(score)}점</span>
+                  <i class="ai-history-chevron" data-lucide="chevron-down"></i>
+                </div>
+              </summary>
+              <div class="ai-history-q-body">
+                ${renderAiEvaluationDetail({ ...(ev || {}), transcript: ev.transcript || report.transcript || "", totalScore: score }, { question: bankQuestion, showActions: Boolean(bankQuestion) })}
+              </div>
+            </details>
+          `;
+        })
+        .join("");
+
       return `
-        <details class="ai-history-item">
-          <summary class="ai-history-summary">
-            <div>
+        <details class="ai-history-session">
+          <summary class="ai-history-session-summary">
+            <div class="ai-history-session-main">
               <div class="ai-history-meta">
+                <span class="ai-history-round">${session.roundNumber}회차</span>
                 <span class="ai-history-role">${escapeHtml(roleLabel)}</span>
-                ${report.category ? `<span>${escapeHtml(report.category)}</span>` : ""}
                 ${dateText ? `<span>${escapeHtml(dateText)}</span>` : ""}
               </div>
-              <strong class="ai-history-question">${escapeHtml(report.question_text || "질문")}</strong>
+              <div class="ai-history-session-sub">
+                <span>응답 ${session.scoredItems.length} / ${session.items.length}문항</span>
+                ${unansweredPill}
+              </div>
             </div>
             <div class="ai-history-right">
-              <span class="ai-history-score">${escapeHtml(score)}점</span>
+              ${scoreBadge}
+              <i class="ai-history-chevron" data-lucide="chevron-down"></i>
             </div>
           </summary>
-          <div class="ai-history-body">
-            ${renderAiEvaluationDetail({ ...(ev || {}), transcript: ev.transcript || report.transcript || "", totalScore: score }, { showActions: false })}
+          <div class="ai-history-session-body">
+            <div class="ai-history-q-list">
+              ${questionsHtml}
+            </div>
             <div class="ai-history-delete-row">
-              <button class="ai-history-delete-btn" type="button" data-delete-ai-report="${escapeHtml(report.id)}">기록 삭제</button>
+              <button class="ai-history-delete-btn" type="button" data-delete-ai-session="${escapeHtml(session.ids.join(","))}">이 회차 삭제</button>
             </div>
           </div>
         </details>
       `;
     })
     .join("");
+  renderIcons();
 };
 
 const loadAiEvaluationReports = async ({ force = false } = {}) => {
@@ -9398,20 +9663,52 @@ const loadAiEvaluationReports = async ({ force = false } = {}) => {
   }
 };
 
-const deleteAiEvaluationReportItem = async (reportId) => {
+const deleteAiEvaluationSession = async (idsCsv) => {
   const token = state.auth.session?.access_token;
-  if (!reportId || !state.auth.user || !token) return;
-  if (!window.confirm("이 AI 평가 기록을 삭제할까요?")) return;
+  const ids = String(idsCsv || "").split(",").map((id) => id.trim()).filter(Boolean);
+  if (!ids.length || !state.auth.user || !token) return;
+  if (!window.confirm("이 회차의 AI 평가 리포트를 모두 삭제할까요?")) return;
   try {
-    const response = await fetch(`/api/ai-reports?id=${encodeURIComponent(reportId)}`, {
+    const response = await fetch(`/api/ai-reports?ids=${encodeURIComponent(ids.join(","))}`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!response.ok) return;
-    state.aiReports = state.aiReports.filter((item) => item.id !== reportId);
+    const deletedSet = new Set(ids);
+    state.aiReports = state.aiReports.filter((item) => !deletedSet.has(item.id));
     renderAiEvaluationHistory();
   } catch (error) {
-    console.warn("AI report delete failed:", error);
+    console.warn("AI session delete failed:", error);
+  }
+};
+
+const saveUnansweredAiReports = async (unansweredQuestions = []) => {
+  const token = state.auth.session?.access_token;
+  if (!state.auth.user || !token || !unansweredQuestions.length || !state.aiSessionId) return;
+  try {
+    const items = unansweredQuestions.map((question) => ({
+      sessionId: state.aiSessionId,
+      sessionRole: state.aiSessionRole || state.config.role || "process",
+      sessionStartedAt: state.aiSessionStartedAt || new Date().toISOString(),
+      sessionSlot: Number.isInteger(Number(question.sessionSlot)) ? Number(question.sessionSlot) : 0,
+      sessionTotal: Math.max(1, Number(state.aiSessionTotal) || state.completedQuestions.length || 1),
+      sectionLabel: question.sectionLabel || "",
+      roleId: question.roleId || state.config.role || "process",
+      questionId: String(question.id || ""),
+      category: question.category || "",
+      difficulty: question.difficulty || "",
+      questionText: String(question.text || ""),
+    }));
+    await fetch("/api/ai-reports", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ items }),
+    });
+  } catch (error) {
+    console.warn("Unanswered AI report save failed:", error);
   }
 };
 
@@ -9426,20 +9723,13 @@ const startAiEvaluations = async () => {
     const recording = recordingForQuestion(question.originalIndex, question);
     const aiAudio = recording?.audioBlob || recording?.blob;
     if (!aiAudio) {
-      setAiEvaluationState(key, {
-        status: "error",
-        message: "녹음된 답변이 없어 분석할 수 없습니다.",
-      });
+      setAiEvaluationState(key, { status: "unanswered" });
       continue;
     }
 
     const signal = await inspectAudioBlobSignal(aiAudio);
     if (signal.silent) {
-      setAiEvaluationState(key, {
-        status: "error",
-        code: "LOCAL_SILENT",
-        message: "목소리가 거의 녹음되지 않았습니다(마이크 음소거 또는 입력 음량 부족). 응시권은 차감되지 않았으니 마이크를 확인하고 다시 시도해 보세요.",
-      });
+      setAiEvaluationState(key, { status: "unanswered" });
       continue;
     }
 
@@ -9466,6 +9756,10 @@ const startAiEvaluations = async () => {
       });
       return true;
     } catch (error) {
+      if (error.code === "EMPTY_TRANSCRIPT") {
+        setAiEvaluationState(key, { status: "unanswered" });
+        return false;
+      }
       setAiEvaluationState(key, {
         status: "error",
         code: error.code || "",
@@ -9496,6 +9790,14 @@ const startAiEvaluations = async () => {
         }
       }),
     );
+  }
+
+  const unansweredQuestions = state.completedQuestions.filter(
+    (question) => evaluationForQuestion(aiEvalKey(question))?.status === "unanswered",
+  );
+  if (unansweredQuestions.length > 0 && state.auth.user) {
+    await saveUnansweredAiReports(unansweredQuestions);
+    loadAiEvaluationReports({ force: true });
   }
 
   state.aiEvaluating = false;
@@ -9671,17 +9973,6 @@ const renderAiEvaluationDetail = (result = {}, { question = null, previousScore 
     `
     : "";
 
-  const retryCta = showActions && question && score !== null
-    ? `
-      <div class="ai-retry-bar">
-        <button class="black-button ai-retry-coach-btn" type="button" data-retry-ai-question="${escapeHtml(question.id)}" data-retry-ai-role="${escapeHtml(question.roleId || "process")}" data-prev-score="${score}">
-          <i data-lucide="repeat-2"></i>
-          <span>방금 피드백 반영해서 바로 재도전</span>
-        </button>
-      </div>
-    `
-    : "";
-
   return `
     <div class="ai-verdict-hero tone-${verdictClass}">
       <div class="ai-verdict-top">
@@ -9724,7 +10015,6 @@ const renderAiEvaluationDetail = (result = {}, { question = null, previousScore 
       </div>
     </details>
     ${result.caution ? `<p class="ai-caution">${escapeHtml(result.caution)}</p>` : ""}
-    ${retryCta}
   `;
 };
 
@@ -9734,14 +10024,13 @@ const renderAiEvaluationBlock = (question, recording) => {
   const evalKey = aiEvalKey(question);
   const evaluation = evaluationForQuestion(evalKey) || { status: "waiting" };
 
-  if (!recording || !(recording.audioBlob || recording.blob)) {
+  if (!recording || !(recording.audioBlob || recording.blob) || evaluation.status === "unanswered") {
     return `
-      <section class="ai-evaluation-panel status-error">
+      <section class="ai-evaluation-panel status-unanswered">
         <div class="ai-evaluation-head">
-          <h3>말하기 코칭</h3>
-          <span>녹음 없음</span>
+          <h3>AI 평가</h3>
+          <span class="ai-unanswered-badge">무응답</span>
         </div>
-        <p>녹음된 답변이 없어 코칭 결과를 만들 수 없습니다. 마이크 입력을 확인한 뒤 다시 시도해 주세요.</p>
       </section>
     `;
   }
@@ -9824,6 +10113,7 @@ const renderAiBatchScoreBar = () => {
   if (state.interviewMode !== "ai" || state.completedQuestions.length <= 1) return "";
   const evals = state.completedQuestions.map((q) => evaluationForQuestion(aiEvalKey(q))).filter(Boolean);
   const readyCount = evals.filter((ev) => ev.status === "review_transcript").length;
+  const unansweredCount = evals.filter((ev) => ev.status === "unanswered").length;
   const completedScores = evals
     .filter((ev) => ev.status === "complete" && Number.isFinite(Number(ev.result?.totalScore)))
     .map((ev) => Math.round(Number(ev.result.totalScore)));
@@ -9836,7 +10126,7 @@ const renderAiBatchScoreBar = () => {
       <div class="ai-batch-score-bar">
         <div class="ai-batch-score-copy">
           <strong>전사 확인 완료 ${readyCount}문항 · 한 번에 채점하기</strong>
-          <span>오타나 전문용어를 먼저 다듬은 뒤 버튼을 누르면 모든 문항이 동시에 채점됩니다.</span>
+          <span>오타나 전문용어를 먼저 다듬은 뒤 버튼을 누르면 모든 문항이 동시에 채점됩니다.${unansweredCount > 0 ? ` (무응답 ${unansweredCount}문항)` : ""}</span>
         </div>
         <button class="black-button ai-batch-score-btn" type="button" data-ai-score-all>
           전사 확인 완료 · 전체 AI 채점 시작 →
@@ -9845,11 +10135,24 @@ const renderAiBatchScoreBar = () => {
     `;
   }
   if (completedScores.length > 0) {
+    const breakdown = unansweredCount > 0
+      ? `응답 ${completedScores.length}문항 기준 · 무응답 ${unansweredCount}문항`
+      : `${completedScores.length} / ${state.completedQuestions.length}문항 채점 완료`;
     return `
       <div class="ai-batch-score-bar">
         <div class="ai-batch-score-copy">
-          <strong>종합 평균 점수 ${avgScore}점 (${completedScores.length} / ${state.completedQuestions.length}문항 채점 완료)</strong>
-          <span>문항별 문장 첨삭과 예상 꼬리질문을 확인한 뒤 부족한 문항만 바로 재도전해 보세요.</span>
+          <strong>종합 평균 점수 ${avgScore}점 (${breakdown})</strong>
+          <span>문항별 첨삭과 예상 꼬리질문을 확인하고, 다시 연습할 문항은 MY 면접에 담아 보세요.</span>
+        </div>
+      </div>
+    `;
+  }
+  if (unansweredCount > 0 && unansweredCount === state.completedQuestions.length) {
+    return `
+      <div class="ai-batch-score-bar">
+        <div class="ai-batch-score-copy">
+          <strong>응답이 인식된 문항이 없어 채점되지 않았습니다. (무응답 ${unansweredCount}문항 · 응시권 미차감)</strong>
+          <span>다시 연습하고 싶은 문항은 MY 면접에 담아 보세요.</span>
         </div>
       </div>
     `;
@@ -9858,9 +10161,24 @@ const renderAiBatchScoreBar = () => {
 };
 
 const renderResultPage = () => {
+  const isAiMode = state.interviewMode === "ai";
+  if (elements.resultTitle) {
+    elements.resultTitle.textContent = isAiMode
+      ? "AI 모의면접 리포트가 준비되었습니다."
+      : "방금 답변을 짚어보고, 바로 다시 말해 보세요.";
+  }
+  if (elements.resultLead) {
+    elements.resultLead.textContent = isAiMode
+      ? "문항별 평가와 빠진 핵심 키워드를 확인하고, 부족한 질문은 MY 면접에 담아 따로 연습해 보세요."
+      : "빠진 핵심 키워드와 예상 꼬리질문을 확인한 뒤 같은 문항에 재도전하면 답변이 훨씬 단단해집니다.";
+  }
+  if (elements.restartInterviewButton) {
+    elements.restartInterviewButton.hidden = isAiMode;
+  }
+
   elements.summaryQuestions.textContent = state.completedQuestions.length;
   elements.summaryRecordings.textContent =
-    state.interviewMode === "ai" ? `${state.recordings.length} / ${state.completedQuestions.length}` : state.recordings.length;
+    isAiMode ? `${state.recordings.length} / ${state.completedQuestions.length}` : state.recordings.length;
   elements.summaryRigor.textContent = state.config.rigor;
 
   const batchBarHtml = renderAiBatchScoreBar();
@@ -9877,11 +10195,16 @@ const renderResultPage = () => {
         ? `<span class="result-section-pill">${escapeHtml(question.sectionLabel)}</span>`
         : "";
       const aiEvaluationBlock = renderAiEvaluationBlock(question, recording);
-      const canRetryQuestion = Number.isInteger(Number(question.originalIndex)) && questionBankQuestionById(question.id, question.roleId);
+      const bankQuestion = questionBankQuestionById(question.id, question.roleId);
+      const reportBookmarkButton = renderReportBookmarkButton(bankQuestion);
+      const canRetryQuestion = !isAiMode && Number.isInteger(Number(question.originalIndex)) && bankQuestion;
       const retryButton = canRetryQuestion
         ? `<button class="small-button retry-question" type="button" data-question-index="${question.originalIndex}" data-question-role="${escapeHtml(question.roleId || "process")}">
               이 문항 다시 연습
             </button>`
+        : "";
+      const headActionsHtml = (reportBookmarkButton || retryButton)
+        ? `<div class="result-card-head-actions">${reportBookmarkButton}${retryButton}</div>`
         : "";
       const reviewMedia = recording?.blob
         ? `<video src="${recording.url}" controls></video>`
@@ -9893,10 +10216,10 @@ const renderResultPage = () => {
         <article class="result-card">
           <div class="result-card-head">
             <div><span>${index + 1}번 ${question.isFollowUp ? "꼬리질문" : "문항"}</span>${sectionPill}</div>
-            ${retryButton}
+            ${headActionsHtml}
           </div>
           <h2>${escapeHtml(question.text)}</h2>
-          <div class="result-card-body ${state.interviewMode === "ai" ? "ai-result-card-body" : ""}">
+          <div class="result-card-body ${isAiMode ? "ai-result-card-body" : ""}">
             <section>
               <h3>답변 복기</h3>
               ${reviewMedia}
@@ -10218,7 +10541,7 @@ const bindQuickPracticeControls = () => {
   document.addEventListener("click", (event) => {
     if (!elements.bookmarkDestinationModal.classList.contains("open")) return;
     if (elements.bookmarkDestinationModal.contains(event.target)) return;
-    if (event.target.closest("[data-bank-bookmark]")) return;
+    if (event.target.closest("[data-bank-bookmark], [data-report-bookmark]")) return;
     hideBookmarkDestinationModal();
   });
   document.addEventListener("keydown", (event) => {
@@ -10706,11 +11029,29 @@ const bindSetupControls = () => {
   elements.interviewTtsButton?.addEventListener("click", speakCurrentQuestion);
 
   elements.aiReportHistoryList?.addEventListener("click", (event) => {
-    const deleteBtn = event.target.closest("[data-delete-ai-report]");
-    if (!deleteBtn) return;
-    event.preventDefault();
-    event.stopPropagation();
-    deleteAiEvaluationReportItem(deleteBtn.dataset.deleteAiReport);
+    const bookmarkBtn = event.target.closest("[data-report-bookmark]");
+    if (bookmarkBtn) {
+      event.preventDefault();
+      event.stopPropagation();
+      showBookmarkDestinationModal(bookmarkBtn.dataset.reportBookmark, bookmarkBtn, bookmarkBtn.dataset.reportRole);
+      return;
+    }
+    const saveBtn = event.target.closest("[data-save-ai-script]");
+    if (saveBtn) {
+      event.preventDefault();
+      event.stopPropagation();
+      const q = questionBankQuestionById(saveBtn.dataset.saveAiScript, saveBtn.dataset.saveAiRole);
+      if (q) {
+        saveRewrittenScriptToMyInterview(q, saveBtn.dataset.saveAiText, saveBtn);
+      }
+      return;
+    }
+    const deleteSessionBtn = event.target.closest("[data-delete-ai-session]");
+    if (deleteSessionBtn) {
+      event.preventDefault();
+      event.stopPropagation();
+      deleteAiEvaluationSession(deleteSessionBtn.dataset.deleteAiSession);
+    }
   });
 
   $$(".rigor-card").forEach((card) => {
@@ -11099,19 +11440,19 @@ const bindResultControls = () => {
       confirmAndScoreAiTranscript(String(submitTranscriptBtn.dataset.aiTranscriptSubmit || ""));
       return;
     }
+    const bookmarkBtn = event.target.closest("[data-report-bookmark]");
+    if (bookmarkBtn) {
+      event.preventDefault();
+      event.stopPropagation();
+      showBookmarkDestinationModal(bookmarkBtn.dataset.reportBookmark, bookmarkBtn, bookmarkBtn.dataset.reportRole);
+      return;
+    }
     const saveBtn = event.target.closest("[data-save-ai-script]");
     if (saveBtn) {
       const q = questionBankQuestionById(saveBtn.dataset.saveAiScript, saveBtn.dataset.saveAiRole);
       if (q) {
         saveRewrittenScriptToMyInterview(q, saveBtn.dataset.saveAiText, saveBtn);
       }
-      return;
-    }
-    const retryAiBtn = event.target.closest("[data-retry-ai-question]");
-    if (retryAiBtn) {
-      startSingleQuestionAiCoaching(retryAiBtn.dataset.retryAiQuestion, retryAiBtn.dataset.retryAiRole, {
-        previousScore: Number(retryAiBtn.dataset.prevScore),
-      });
       return;
     }
     const button = event.target.closest(".retry-question");

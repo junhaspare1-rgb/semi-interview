@@ -702,6 +702,13 @@ export const onRequestPost = async ({ request, env }) => {
 
       const fullEvaluation = {
         ...evaluation,
+        status: "scored",
+        sessionId: cleanText(ticket.sessionId, 64),
+        sessionRole: normalizeRoleId(ticket.sessionRole || roleId),
+        sessionStartedAt: cleanText(ticket.sessionStartedAt, 40) || new Date().toISOString(),
+        sessionSlot: Number.isInteger(Number(ticket.sessionSlot)) ? Number(ticket.sessionSlot) : 0,
+        sessionTotal: Math.min(MAX_SESSION_SLOTS, Math.max(1, Number(ticket.sessionTotal) || 1)),
+        sectionLabel: cleanText(ticket.sectionLabel, 40),
         transcript: editedTranscript,
         originalTranscript: ticket.origTranscript,
         transcriptEdited: editStats.editRatio > 0,
@@ -812,6 +819,9 @@ export const onRequestPost = async ({ request, env }) => {
   const rawDurationSeconds = formData.get("durationSeconds");
 
   const rawSessionId = cleanText(formData.get("sessionId"), 64);
+  const rawSessionRole = normalizeRoleId(formData.get("sessionRole") || roleId);
+  const rawSessionStartedAt = cleanText(formData.get("sessionStartedAt"), 40);
+  const rawSectionLabel = cleanText(formData.get("sectionLabel"), 40);
   const rawSessionSlot = formData.get("sessionSlot");
   const parsedSlot = rawSessionSlot === null || rawSessionSlot === "" ? 0 : Number(rawSessionSlot);
   const slotIndex = Number.isInteger(parsedSlot) && parsedSlot >= 0 && parsedSlot < MAX_SESSION_SLOTS ? parsedSlot : 0;
@@ -819,6 +829,7 @@ export const onRequestPost = async ({ request, env }) => {
   const rawMaxSlots = Number.isFinite(parsedMaxSlots)
     ? Math.min(MAX_SESSION_SLOTS, Math.max(1, Math.floor(parsedMaxSlots)))
     : MAX_SESSION_SLOTS;
+  const parsedSessionTotal = Number(formData.get("sessionTotal"));
   const incomingSessionToken = cleanText(formData.get("sessionCreditToken"), 2000);
 
   const dynamicSttPrompt = buildDynamicSttPrompt({
@@ -964,6 +975,12 @@ export const onRequestPost = async ({ request, env }) => {
 
     const speechMetrics = computeSpeechMetrics(transcript, rawDurationSeconds);
 
+    const resolvedSessionTotal = Math.min(
+      MAX_SESSION_SLOTS,
+      Math.max(1, Number.isFinite(parsedSessionTotal) && parsedSessionTotal > 0 ? Math.floor(parsedSessionTotal) : (activeSessionMaxSlots || 1)),
+    );
+    const resolvedSessionStartedAt = rawSessionStartedAt || new Date().toISOString();
+
     // Stage 1: Return transcript + signed ticket so user can verify/fix technical terms before scoring.
     if (action === "transcribe") {
       const transcribeToken = await signTranscribeTicket(
@@ -972,6 +989,12 @@ export const onRequestPost = async ({ request, env }) => {
           uid: actorUid,
           isAdmin: Boolean(auth.isAdmin),
           creditOwner: Boolean(consumedCreditOnThisRequest && activeSessionMaxSlots === 1),
+          sessionId: activeSessionId,
+          sessionSlot: slotIndex,
+          sessionRole: rawSessionRole,
+          sessionStartedAt: resolvedSessionStartedAt,
+          sessionTotal: resolvedSessionTotal,
+          sectionLabel: rawSectionLabel,
           roleId,
           questionId,
           question,
@@ -1015,6 +1038,13 @@ export const onRequestPost = async ({ request, env }) => {
 
     const fullEvaluation = {
       ...evaluation,
+      status: "scored",
+      sessionId: activeSessionId,
+      sessionRole: rawSessionRole,
+      sessionStartedAt: resolvedSessionStartedAt,
+      sessionSlot: slotIndex,
+      sessionTotal: resolvedSessionTotal,
+      sectionLabel: rawSectionLabel,
       speechMetrics,
       model: {
         stt: sttModelUsed,
