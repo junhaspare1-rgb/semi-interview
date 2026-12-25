@@ -473,6 +473,21 @@ const transcribeAudio = async ({ apiKey, model, audio, ext, sttPrompt }) => {
   return cleanText(payload.text, MAX_TEXT_LENGTH);
 };
 
+const SCORE_MODEL_FALLBACKS = ["gpt-5.4-mini", "gpt-5.4", "gpt-4.1-mini", "gpt-4o-mini"];
+
+const isModelUnavailableError = (status, message) => {
+  if (status !== 400 && status !== 404) return false;
+  const lower = String(message || "").toLowerCase();
+  return (
+    lower.includes("deprecated") ||
+    lower.includes("does not exist") ||
+    lower.includes("model_not_found") ||
+    lower.includes("not found") ||
+    lower.includes("not_found") ||
+    lower.includes("unsupported model")
+  );
+};
+
 const analyzeAnswer = async ({
   apiKey,
   model,
@@ -485,58 +500,76 @@ const analyzeAnswer = async ({
   difficulty,
   speechMetrics,
 }) => {
-  const response = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      input: [
-        {
-          role: "system",
-          content: graderPrompt,
-        },
-        {
-          role: "user",
-          content: JSON.stringify({
-            question,
-            category,
-            difficulty,
-            expectedKeywords: keywords,
-            modelAnswer,
-            transcript,
-            durationSeconds: speechMetrics?.durationSeconds,
-          }),
-        },
-      ],
-      text: {
-        format: {
-          type: "json_schema",
-          name: "interview_answer_evaluation",
-          strict: true,
-          schema: evaluationSchema,
-        },
+  const candidates = Array.from(
+    new Set([String(model || "").trim(), ...SCORE_MODEL_FALLBACKS].filter(Boolean)),
+  );
+  let lastError = null;
+
+  for (let idx = 0; idx < candidates.length; idx += 1) {
+    const candidateModel = candidates[idx];
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
       },
-    }),
-  });
+      body: JSON.stringify({
+        model: candidateModel,
+        input: [
+          {
+            role: "system",
+            content: graderPrompt,
+          },
+          {
+            role: "user",
+            content: JSON.stringify({
+              question,
+              category,
+              difficulty,
+              expectedKeywords: keywords,
+              modelAnswer,
+              transcript,
+              durationSeconds: speechMetrics?.durationSeconds,
+            }),
+          },
+        ],
+        text: {
+          format: {
+            type: "json_schema",
+            name: "interview_answer_evaluation",
+            strict: true,
+            schema: evaluationSchema,
+          },
+        },
+      }),
+    });
 
-  if (!response.ok) {
-    throw new Error(await readOpenAiError(response, "답변 분석 요청에 실패했습니다."));
+    if (!response.ok) {
+      const errMessage = await readOpenAiError(response, "답변 분석 요청에 실패했습니다.");
+      lastError = new Error(errMessage);
+      if (idx < candidates.length - 1 && isModelUnavailableError(response.status, errMessage)) {
+        continue;
+      }
+      throw lastError;
+    }
+
+    const payload = await response.json().catch(() => ({}));
+    const outputText = extractResponseText(payload);
+    if (!outputText) {
+      throw new Error("분석 결과가 비어 있습니다.");
+    }
+
+    const evaluation = JSON.parse(outputText);
+    return {
+      evaluation: {
+        ...evaluation,
+        transcript,
+      },
+      modelUsed: candidateModel,
+    };
   }
 
-  const payload = await response.json().catch(() => ({}));
-  const outputText = extractResponseText(payload);
-  if (!outputText) {
-    throw new Error("분석 결과가 비어 있습니다.");
-  }
-
-  const evaluation = JSON.parse(outputText);
-  return {
-    ...evaluation,
-    transcript,
-  };
+  throw lastError || new Error("답변 분석 요청에 실패했습니다.");
 };
 
 export const onRequestOptions = () => jsonResponse({ ok: true });
@@ -555,7 +588,7 @@ export const onRequestPost = async ({ request, env }) => {
   const contentType = String(request.headers.get("Content-Type") || "").toLowerCase();
   const isJsonRequest = contentType.includes("application/json");
   const preferredSttModel = String(env.AI_STT_MODEL || "gpt-transcribe").trim();
-  const scoreModel = String(env.AI_SCORE_MODEL || "gpt-5-mini").trim();
+  const preferredScoreModel = String(env.AI_SCORE_MODEL || "gpt-5.4-mini").trim() || "gpt-5.4-mini";
   const ticketSecret = ticketSecretForEnv(env, apiKey);
   const actorUid = auth.user?.id || "admin";
 
@@ -644,9 +677,9 @@ export const onRequestPost = async ({ request, env }) => {
     const speechMetrics = computeSpeechMetrics(editedTranscript, ticket.durationSeconds);
 
     try {
-      const evaluation = await analyzeAnswer({
+      const { evaluation, modelUsed: scoreModelUsed } = await analyzeAnswer({
         apiKey,
-        model: scoreModel,
+        model: preferredScoreModel,
         graderPrompt: rolePrompt.graderPrompt,
         transcript: editedTranscript,
         question: ticket.question,
@@ -665,7 +698,7 @@ export const onRequestPost = async ({ request, env }) => {
         speechMetrics,
         model: {
           stt: ticket.modelStt || preferredSttModel,
-          scoring: scoreModel,
+          scoring: scoreModelUsed,
         },
       };
 
@@ -682,7 +715,7 @@ export const onRequestPost = async ({ request, env }) => {
               total_score: Math.round(Number(evaluation.totalScore) || 0),
               evaluation_json: fullEvaluation,
               model_stt: ticket.modelStt || preferredSttModel,
-              model_scoring: scoreModel,
+              model_scoring: scoreModelUsed,
             },
             env,
           )
@@ -696,13 +729,17 @@ export const onRequestPost = async ({ request, env }) => {
       });
     } catch (error) {
       usedTicketIds.delete(ticket.tid);
-      const refundResult = await refundCreditSafely(auth.user?.id, Boolean(ticket.isAdmin || auth.isAdmin));
+      const isAdminActor = Boolean(ticket.isAdmin || auth.isAdmin);
+      const refundResult = await refundCreditSafely(auth.user?.id, isAdminActor);
+      const baseMessage = isAdminActor
+        ? (error?.message || "답변 분석 중 오류가 발생했습니다.")
+        : "일시적인 AI 분석 오류로 채점을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.";
       return jsonResponse(
         {
           ok: false,
           refunded: refundResult.refunded,
           remainingAiCredits: refundResult.remainingAiCredits,
-          message: `${error?.message || "답변 분석 중 오류가 발생했습니다."}${refundResult.refunded ? " (차감된 응시권은 자동 복구되었습니다.)" : ""}`,
+          message: `${baseMessage}${refundResult.refunded ? " (차감된 응시권은 자동 복구되었습니다.)" : ""}`,
         },
         500,
       );
@@ -858,9 +895,9 @@ export const onRequestPost = async ({ request, env }) => {
     }
 
     // Legacy single-pass fallback (action === "full").
-    const evaluation = await analyzeAnswer({
+    const { evaluation, modelUsed: scoreModelUsed } = await analyzeAnswer({
       apiKey,
-      model: scoreModel,
+      model: preferredScoreModel,
       graderPrompt: rolePrompt.graderPrompt,
       transcript,
       question,
@@ -876,7 +913,7 @@ export const onRequestPost = async ({ request, env }) => {
       speechMetrics,
       model: {
         stt: sttModelUsed,
-        scoring: scoreModel,
+        scoring: scoreModelUsed,
       },
     };
 
@@ -893,7 +930,7 @@ export const onRequestPost = async ({ request, env }) => {
             total_score: Math.round(Number(evaluation.totalScore) || 0),
             evaluation_json: fullEvaluation,
             model_stt: sttModelUsed,
-            model_scoring: scoreModel,
+            model_scoring: scoreModelUsed,
           },
           env,
         )
@@ -907,13 +944,17 @@ export const onRequestPost = async ({ request, env }) => {
       evaluation: fullEvaluation,
     });
   } catch (error) {
-    const refundResult = await refundCreditSafely(auth.user?.id, Boolean(auth.isAdmin));
+    const isAdminActor = Boolean(auth.isAdmin);
+    const refundResult = await refundCreditSafely(auth.user?.id, isAdminActor);
+    const baseMessage = isAdminActor
+      ? (error?.message || "답변 분석 중 오류가 발생했습니다.")
+      : "일시적인 AI 분석 오류로 채점을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.";
     return jsonResponse(
       {
         ok: false,
         refunded: refundResult.refunded,
         remainingAiCredits: refundResult.remainingAiCredits ?? remainingAiCredits,
-        message: `${error?.message || "답변 분석 중 오류가 발생했습니다."}${refundResult.refunded ? " (차감된 응시권은 자동 복구되었습니다.)" : ""}`,
+        message: `${baseMessage}${refundResult.refunded ? " (차감된 응시권은 자동 복구되었습니다.)" : ""}`,
       },
       500,
     );

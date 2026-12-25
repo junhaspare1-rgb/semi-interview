@@ -124,7 +124,7 @@ export const onRequestGet = async ({ request, env }) => {
     isAdmin: true,
     hasOpenAiKey: Boolean(String(env.OPENAI_API_KEY || "").trim()),
     sttModel: String(env.AI_STT_MODEL || "gpt-transcribe").trim(),
-    scoreModel: String(env.AI_SCORE_MODEL || "gpt-5-mini").trim(),
+    scoreModel: String(env.AI_SCORE_MODEL || "gpt-5.4-mini").trim(),
   });
 };
 

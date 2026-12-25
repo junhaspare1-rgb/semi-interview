@@ -3987,7 +3987,6 @@ const renderPreflightResult = ({ tone = "warn", title = "", transcript = "", mod
   el.innerHTML = `
     <div class="stt-preflight-result-head">
       <strong>${escapeHtml(title)}</strong>
-      ${model ? `<span class="stt-preflight-model">모델: ${escapeHtml(model)}</span>` : ""}
     </div>
     ${transcript ? `<p class="stt-preflight-transcript">“${escapeHtml(transcript)}”</p>` : ""}
     ${termsHtml}
@@ -4409,7 +4408,7 @@ const stopSttTestRecording = async () => {
     elements.sttTestStatus.textContent = "전사 요청 중입니다.";
     const payload = await postSttTest(audioBlob, adminKey);
     elements.sttTestTranscript.textContent = payload.transcript || "전사문이 비어 있습니다.";
-    elements.sttTestModel.textContent = payload.model || "gpt-4o-transcribe";
+    elements.sttTestModel.textContent = "전사 완료";
     elements.sttTestStatus.textContent = `전사 완료 · ${(audioBlob.size / 1024).toFixed(1)}KB`;
   } catch (error) {
     elements.sttTestTranscript.textContent = error.message || "STT 테스트 중 오류가 발생했습니다.";
@@ -8962,7 +8961,7 @@ const renderAiEvaluationBlock = (question, recording) => {
       <section class="ai-evaluation-panel status-review">
         <div class="ai-evaluation-head">
           <h3>1단계 · 전사문 확인 및 용어 교정</h3>
-          <span>${evaluation.modelStt ? `전사 모델: ${escapeHtml(evaluation.modelStt)}` : "전사 완료"}</span>
+          <span>전사 완료</span>
         </div>
         <div class="ai-transcript-review-box">
           <p class="ai-review-guide">
